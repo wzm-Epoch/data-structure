@@ -143,7 +143,7 @@ PutA(i,R[0][i]);
 i = i + 1;
 }
 return 0;`);
-d('Replacement','int','','int i,j,live,best,r,count,c; Rec last',`i = 0;
+d('Replacement','int','','int i,j,live,best,r,count,c; RedType last',`i = 0;
 live = Min(n,poolSize);
 while (i < live) {
 if (i % block == 0) {

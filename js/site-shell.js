@@ -178,13 +178,10 @@
     const visual = [...lab.children].find(child => child !== panel);
     if (visual) visual.classList.add('canvas-panel');
     lab.classList.add('studio-grid'); lab.append(panel);
-    const playback = [...lab.parentElement.children].find(child => child.classList.contains('playback'));
-    if (playback) {
-      const options = playback.nextElementSibling;
-      lab.before(playback);
-      if (options?.classList.contains('playback-options')) lab.before(options);
-    }
   });
+  const chapterSetup = document.querySelector('.chapter-setup');
+  if (chapterSetup && matchMedia('(max-width: 720px)').matches) chapterSetup.open = false;
+
   const tabs = [...document.querySelectorAll('.tabs [data-view]')];
   function syncTabs() {
     tabs.forEach(tab => {

@@ -18,7 +18,21 @@ const pages = ['sequence','linked','stack-queue','string','tree','graph','search
       page.on('pageerror', e => errors.push(e.message));
       for (const name of pages) {
         await page.goto(pathToFileURL(path.join(root,name+'.html')).href);
-        await page.locator('#next').click();
+        const settings = page.locator('#view-demo > .chapter-setup');
+        const controls = page.locator('.canvas-panel .chapter-diagram + .chapter-transport');
+        assert.equal(await settings.count(),1,name+' shared settings');
+        assert.equal(await settings.evaluate(el => el.open),width>720,name+' default settings state');
+        await settings.locator(':scope > summary').click();
+        assert.equal(await settings.evaluate(el => el.open),width<=720,name+' toggling settings');
+        await settings.locator(':scope > summary').click();
+        assert(await controls.isVisible(),name+' playback follows the structure');
+        const timeline = page.locator('#timeline');
+        const initial = await timeline.inputValue();
+        await controls.locator('#next').click();
+        assert.notEqual(await timeline.inputValue(),initial,name+' advance');
+        await controls.locator('#previous,#prev').click();
+        assert.equal(await timeline.inputValue(),initial,name+' restore cursor');
+        await controls.locator('#next').click();
         const before = await page.evaluate(() => ({
           step:document.querySelector('#timeline').value,
           code:document.querySelector('#code,#code-lines').innerHTML,

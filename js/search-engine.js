@@ -2,7 +2,7 @@
 'use strict';const copy=R.copy,catalog={};
 for(const [kind,names]of Object.entries({array:[['sequential','普通顺序','Sequential'],['sentinel','额外哨兵','Sentinel'],['binary','迭代折半','Binary'],['recursive','递归折半','BinaryRec'],['firstEqual','第一个等于','FirstEqual'],['lastEqual','最后一个等于','LastEqual'],['firstGE','第一个大于等于','FirstGE'],['firstGT','第一个大于','FirstGT'],['block','分块查找','Block']]}))for(const [id,title,fn]of names)catalog[id]={id,title,fn,kind};
 for(const kind of ['bst','avl','rb','btree','bplus','linear','quadratic','double','chain']){
-for(const op of ['find','insert','delete']){const binary=['bst','avl'].includes(kind),multi=['btree','bplus'].includes(kind),open=['linear','quadratic','double'].includes(kind);let fn=binary?{find:'Find',insert:'Insert',delete:'Delete'}[op]:multi?{find:'MultiFind',insert:'MultiInsert',delete:'MultiDelete'}[op]:open?'Hash'+op[0].toUpperCase()+op.slice(1):kind==='chain'?'Chain'+op[0].toUpperCase()+op.slice(1):{find:'Find',insert:'RBInsert',delete:'RBDelete'}[op];if(binary&&op!=='find'){const name=kind+op;R.define(name,'int','','Node *p',`p = ${fn}(root,key);\nroot = p;\nreturn status;`);fn=name;}catalog[kind+'-'+op]={id:kind+'-'+op,title:({bst:'BST',avl:'AVL',rb:'红黑树',btree:'B树',bplus:'B+树',linear:'线性探测',quadratic:'二次探测',double:'双重散列',chain:'链地址'})[kind]+' · '+({find:'查找',insert:'插入',delete:'删除'})[op],kind,fn,op};}}
+for(const op of ['find','insert','delete']){const binary=['bst','avl'].includes(kind),multi=['btree','bplus'].includes(kind),open=['linear','quadratic','double'].includes(kind);let fn=binary?{find:'Find',insert:'Insert',delete:'Delete'}[op]:multi?{find:'MultiFind',insert:'MultiInsert',delete:'MultiDelete'}[op]:open?'Hash'+op[0].toUpperCase()+op.slice(1):kind==='chain'?'Chain'+op[0].toUpperCase()+op.slice(1):{find:'Find',insert:'RBInsert',delete:'RBDelete'}[op];if(binary&&op!=='find'){const name=kind+op;R.define(name,'int','','SearchNode *p',`p = ${fn}(root,key);\nroot = p;\nreturn status;`);fn=name;}catalog[kind+'-'+op]={id:kind+'-'+op,title:({bst:'BST',avl:'AVL',rb:'红黑树',btree:'B树',bplus:'B+树',linear:'线性探测',quadratic:'二次探测',double:'双重散列',chain:'链地址'})[kind]+' · '+({find:'查找',insert:'插入',delete:'删除'})[op],kind,fn,op};}}
 for(const [op,title,fn]of [['min','最小值','Minimum'],['max','最大值','Maximum'],['pred','前驱','Predecessor'],['succ','后继','Successor'],['inorder','中序与有序性','Inorder']])catalog['bst-'+op]={id:'bst-'+op,title:'BST · '+title,kind:'bst',fn,op};
 catalog['bplus-range']={id:'bplus-range',title:'B+树 · 闭区间范围',kind:'bplus',fn:'Range',op:'range'};catalog['bplus-scan']={id:'bplus-scan',title:'B+树 · 叶链扫描',kind:'bplus',fn:'Scan',op:'scan'};
 R.compile();
@@ -41,29 +41,42 @@ function declaration(){return `#include <stdint.h>
 #define EMPTY 0
 #define FULL 1
 #define DELETED 2
-typedef struct Node { int id; int32_t key; struct Node *left,*right,*parent,*next,*prev; int color,height,count,leaf; int32_t keys[8]; struct Node *child[8]; } Node;
-static Node nil={.color=BLACK,.height=0,.leaf=1};
-static Node *root, *pool[CAP], *buckets[31], *reserved[16];
-static int A[33],T[33],out[64],oc,n,key,m=3,M=7,avl,plus,scheme,states[31],table[31];
+typedef int32_t KeyType;
+
+typedef struct SearchNode {
+    int id;
+    KeyType key;                        // 二叉树或链地址结点的关键字
+    struct SearchNode *left, *right, *parent;
+    struct SearchNode *next, *prev;
+    int color, height, count, leaf;
+    KeyType keys[8];                    // 多路树结点的关键字
+    struct SearchNode *child[8];
+} SearchNode;
+
+// BST、AVL 和红黑树使用同一申请池中的二叉搜索树结点。
+typedef SearchNode BSTNode;
+static SearchNode *root, *pool[CAP], *buckets[31], *reserved[16];
+static KeyType A[33], T[33], key, table[31], blockMax[33];
+static int out[64], oc, n, m = 3, M = 7, avl, plus, scheme, states[31];
 static int comparisons,visits,probes,rotations,splits,merges,indexComparisons,blockComparisons,phase,attempts,failAt,ok=1,status,extraBlack,nextId=1,rc,rp,reserveNeed=8,slot=-1;
-static int blockCount,blockMax[33],blockStart[33],blockEnd[33],indexBinary,breakFlag;
+static int blockCount,blockStart[33],blockEnd[33],indexBinary,breakFlag;
 /* 本章以NULL表示共享黑NIL；不得读取其关键字。字段读取经解释模型处理，C用以下安全访问改写。根父NULL，修复另传xParent。 */
 static int Div(int a,int b){return a/b;}
 static int Max(int a,int b){return a>b?a:b;}
 static int Norm(int64_t k,int m){return (int)((k%m+m)%m);}
-static int Cmp(int a,int b){comparisons++;if(phase==1)indexComparisons++;if(phase==2)blockComparisons++;return a<b?-1:a>b?1:0;}
-static Node *Visit(Node *p){if(p)visits++;return p;}
+static int Cmp(KeyType a, KeyType b){comparisons++;if(phase==1)indexComparisons++;if(phase==2)blockComparisons++;return a<b?-1:a>b?1:0;}
+static SearchNode *Visit(SearchNode *p){if(p)visits++;return p;}
 static int Probe(int i){probes++;return i;}
-static Node *New(void){attempts++;if(nextId>=CAP){ok=0;return NULL;}if(failAt&&attempts==failAt){ok=0;return NULL;}Node *p=calloc(1,sizeof *p);if(!p){ok=0;return NULL;}p->id=nextId++;p->height=1;p->leaf=1;pool[p->id]=p;return p;}
-static int Release(Node *p){pool[p->id]=NULL;free(p);return 0;}
+static SearchNode *New(void){attempts++;if(nextId>=CAP){ok=0;return NULL;}if(failAt&&attempts==failAt){ok=0;return NULL;}SearchNode *p=calloc(1,sizeof *p);if(!p){ok=0;return NULL;}p->id=nextId++;p->height=1;p->leaf=1;pool[p->id]=p;return p;}
+static int Release(SearchNode *p){pool[p->id]=NULL;free(p);return 0;}
 /* 调用方校验输入、CAP及集合结构，初始化全局状态，最后按pool释放。
    普通数组失败0；Find/MultiFind/ChainFind指针失败NULL；开放定址查找返回槽号+1。
    B/B+插入预留8节点(网页最多32数据键，足够路径分裂)，失败清理预留并保持原树。
    下载片段不含main。int在目标C环境须至少32位。 */
-`+Object.values(R.functions).map(f=>`${f.type} ${f.name}(${f.params||'void'});`).join('\n')+'\n';}
+`+Object.values(R.functions).map(f=>R.signature(f)+';').join('\n')+'\n';}
 // NULL充当黑NIL时，颜色与空孩子读取使用安全函数；写入仍只允许非NULL。
 function cSource(){return R.source.map(line=>line.replace(/\b([A-Za-z_]\w*)->color\b(?!\s*=(?!=))/g,'Color($1)').replace(/\b([A-Za-z_]\w*)->(left|right)\b(?!\s*=(?!=))/g,'Child($1,$2)').replace(/Child\((\w+),left\)/g,'Left($1)').replace(/Child\((\w+),right\)/g,'Right($1)')).join('\n');}
-const safe='static int Color(Node *p){return p?p->color:BLACK;}\nstatic Node *Left(Node *p){return p?p->left:NULL;}\nstatic Node *Right(Node *p){return p?p->right:NULL;}\n';
+const safe='static int Color(SearchNode *p){return p?p->color:BLACK;}\nstatic SearchNode *Left(SearchNode *p){return p?p->left:NULL;}\nstatic SearchNode *Right(SearchNode *p){return p?p->right:NULL;}\n';
 function dependencies(id){const seen=new Set();function visit(fn){if(seen.has(fn))return;seen.add(fn);const f=R.functions[fn];for(const name of Object.keys(R.functions))if(new RegExp('\\b'+name+'\\s*\\(').test(f.text))visit(name);}if(id)visit(catalog[id].fn);else Object.keys(R.functions).forEach(visit);return seen;}
 function snippet(id){const needed=dependencies(id),lines=cSource().split('\n');return declaration()+safe+Object.values(R.functions).filter(f=>needed.has(f.name)).map(f=>lines.slice(f.start-1,f.end).join('\n')).join('\n');}
 function compare(options,operations,queries){const q=parse(queries),rows=[];if(!q.length)throw Error('查询样本不能为空');for(const operation of operations){const runs=q.map(key=>generate({...options,operation,key,trace:false}));const cost=r=>({comparisons:r.result.comparisons,visits:r.result.visits,probes:r.result.probes,rotations:r.result.rotations,splits:r.result.splits,merges:r.result.merges,index:r.result.indexComparisons,inside:r.result.blockComparisons});const members=new Set(parse(options.values));const items=runs.map((r,i)=>({key:q[i],success:members.has(q[i]),probability:1/q.length,result:r.result.result,...cost(r)}));const asl=success=>{const a=items.filter(x=>x.success===success);return a.length?{count:a.length,comparisons:a.reduce((z,x)=>z+x.comparisons,0)/a.length,visits:a.reduce((z,x)=>z+x.visits,0)/a.length,probes:a.reduce((z,x)=>z+x.probes,0)/a.length}:null;};rows.push({operation,items,success:asl(true),failure:asl(false)});}return rows;}

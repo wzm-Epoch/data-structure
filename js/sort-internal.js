@@ -1,12 +1,12 @@
 (function(g){const R=typeof module==='object'?require('./sort-runtime'):g.SortRuntime,d=R.define;
-d('Swap','int','int i, int j','Rec t',`if (i != j) {
+d('Swap','int','int i, int j','RedType t',`if (i != j) {
 t = A[i];
 PutA(i,A[j]);
 PutA(j,t);
 swaps = swaps + 1;
 }
 return 0;`);
-d('Insertion','int','int lo, int hi, int gap','int i,j; Rec t',`i = lo + gap;
+d('Insertion','int','int lo, int hi, int gap','int i,j; RedType t',`i = lo + gap;
 while (i <= hi) {
 t = A[i];
 j = i - gap;
@@ -19,7 +19,7 @@ Mark(lo,i,0);
 i = i + 1;
 }
 return 0;`);
-d('BinaryInsertion','int','','int i,j,low,high,mid; Rec t',`i = 1;
+d('BinaryInsertion','int','','int i,j,low,high,mid; RedType t',`i = 1;
 while (i < n) {
 t = A[i];
 low = 0;
@@ -72,7 +72,7 @@ return 0;
 end = end - 1;
 }
 return 0;`);
-d('Partition','int','int lo, int hi','int i,j; Rec pivot',`pivot = A[hi];
+d('Partition','int','int lo, int hi','int i,j; RedType pivot',`pivot = A[hi];
 i = lo;
 j = lo;
 while (j < hi) {
@@ -91,7 +91,7 @@ Quick(lo,p-1);
 Quick(p+1,hi);
 }
 return 0;`);
-d('Quick3','int','int lo, int hi','int lt,i,gt,c; Rec pivot',`if (lo < hi) {
+d('Quick3','int','int lo, int hi','int lt,i,gt,c; RedType pivot',`if (lo < hi) {
 pivot = A[lo];
 lt = lo;
 i = lo;

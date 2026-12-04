@@ -20,6 +20,29 @@ let fn='Run'+operation;if(!R.functions[fn]){let args={insertion:'0,n-1,1',bubble
 let t=R.run(s,fn,[],o.trace!==false),out=['runs','replacement'].includes(operation)?t.result.R.slice(0,t.result.nr).flatMap((a,i)=>a.slice(0,t.result.Lens[i])):t.result.A;let validation=validate(A,out,dir);if(['runs','replacement'].includes(operation)){validation.sorted=t.result.R.slice(0,t.result.nr).every((a,i)=>validate(a.slice(0,t.result.Lens[i]),a.slice(0,t.result.Lens[i]),dir).sorted);validation.scope='各归并段独立有序；尚未全局归并';}
 return {...t,operation,lesson,input:A,validation};}
 function validate(input,out,dir){let by=new Map(input.map(r=>[r.id,r]));let intact=out.length===input.length&&new Set(out.map(r=>r.id)).size===input.length&&out.every(r=>{let q=by.get(r.id);return q&&q.key===r.key&&q.order===r.order;});let sorted=out.every((r,i)=>!i||dir*(out[i-1].key<r.key?-1:out[i-1].key>r.key?1:0)<=0),changed=[];for(let r of out)for(let q of out)if(r.key===q.key&&r.order<q.order&&out.indexOf(r)>out.indexOf(q))changed.push(r.id,q.id);return {sorted,intact,stable:changed.length===0,changed:[...new Set(changed)]};}
-const declaration=`#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\ntypedef struct { int32_t key; int id; int order; } Rec;\nRec A[32],B[32],H[32],Rstore[32][32],Sstore[32][32];\nRec (*R)[32]=Rstore,(*S)[32]=Sstore;\nint C[256],Lens[32],NextLens[32],Pos[32],Flag[32],W[64],Loser[64],gaps[32];\nint n,dir=1,ng,split,memory=4,poolSize=2,block=1,ways=3,bucketCount=4,nr,phase=1;\nint64_t minValue,maxValue,range;\nint comparisons,preComparisons,mainWrites,auxWrites,swaps,maxDepth,diskReads,diskWrites,rounds,ok=1,failAt,attempts;\nint depth;\nint EnterDepth(void){depth++;if(depth>maxDepth)maxDepth=depth;return 0;}\nint LeaveDepth(void){depth--;return 0;}\nint64_t Div(int64_t a,int64_t b){return a/b;}\nint64_t Min(int64_t a,int64_t b){return a<b?a:b;}\nint64_t Max(int64_t a,int64_t b){return a>b?a:b;}\nint Cmp(int64_t a,int64_t b){comparisons++;if(phase==0)preComparisons++;return dir*(a<b?-1:a>b?1:0);}\nint PutA(int i,Rec r){A[i]=r;mainWrites++;return 0;}\nint PutB(int i,Rec r){B[i]=r;auxWrites++;return 0;}\nint PutR(int r,int i,Rec v){R[r][i]=v;auxWrites++;return 0;}\nint PutS(int r,int i,Rec v){S[r][i]=v;auxWrites++;return 0;}\nint PutH(int i,Rec v){H[i]=v;auxWrites++;return 0;}\nint FlipRuns(void){Rec (*t)[32]=R;R=S;S=t;memcpy(Lens,NextLens,sizeof Lens);memset(NextLens,0,sizeof NextLens);return 0;}\nint ReadBlock(void){diskReads++;return 0;}\nint WriteBlock(void){diskWrites++;return 0;}\nint Mark(int a,int b,int kind){(void)a;(void)b;(void)kind;return 0;}\nint Alloc(void){attempts++;ok=!(failAt&&attempts==failAt);return ok;}\n`;
-function cSource(op){generate({operation:op,values:[],memory:32,trace:false});let seen=new Set();function visit(name){if(seen.has(name)||!R.functions[name])return;seen.add(name);for(let m of R.functions[name].text.matchAll(/\b([A-Za-z_]\w*)\(/g))visit(m[1]);}visit('Run'+op);let funcs=[...seen].map(k=>R.functions[k]),protos=funcs.map(f=>`${f.type} ${f.name}(${f.params||'void'});`).join('\n');let lines=funcs.flatMap(f=>R.source.slice(f.start-1,f.end));return declaration+'\n'+protos+'\n'+lines.join('\n');}
-return {generate,parse,validate,catalog,cSource,R,copy};});
+const declaration=`#include <stdint.h>\n#include <stdlib.h>\n#include <string.h>\n#define MAXSIZE 32
+
+typedef int32_t KeyType;
+
+typedef struct {
+    KeyType key;
+    int id;                    // 身份随完整记录搬移
+    int order;                 // 对照等值记录的原次序
+} RedType;
+
+typedef struct {
+    RedType data[MAXSIZE];
+    int length;
+} SqList;
+
+SqList L;                     // 图解 A、n 对应 L.data、L.length
+RedType B[32], H[32], Rstore[32][32], Sstore[32][32];\nRedType (*R)[32]=Rstore,(*S)[32]=Sstore;\nint C[256],Lens[32],NextLens[32],Pos[32],Flag[32],W[64],Loser[64],gaps[32];\nint dir=1,ng,split,memory=4,poolSize=2,block=1,ways=3,bucketCount=4,nr,phase=1;\nint64_t minValue,maxValue,range;\nint comparisons,preComparisons,mainWrites,auxWrites,swaps,maxDepth,diskReads,diskWrites,rounds,ok=1,failAt,attempts;\nint depth;\nint EnterDepth(void){depth++;if(depth>maxDepth)maxDepth=depth;return 0;}\nint LeaveDepth(void){depth--;return 0;}\nint64_t Div(int64_t a,int64_t b){return a/b;}\nint64_t Min(int64_t a,int64_t b){return a<b?a:b;}\nint64_t Max(int64_t a,int64_t b){return a>b?a:b;}\nint Cmp(int64_t a,int64_t b){comparisons++;if(phase==0)preComparisons++;return dir*(a<b?-1:a>b?1:0);}\nint PutA(int i, RedType r) {
+    L.data[i] = r;             // 写入完整记录并累计一次主区写入
+    mainWrites++;
+    return 0;
+}\nint PutB(int i,RedType r){B[i]=r;auxWrites++;return 0;}\nint PutR(int r,int i,RedType v){R[r][i]=v;auxWrites++;return 0;}\nint PutS(int r,int i,RedType v){S[r][i]=v;auxWrites++;return 0;}\nint PutH(int i,RedType v){H[i]=v;auxWrites++;return 0;}\nint FlipRuns(void){RedType (*t)[32]=R;R=S;S=t;memcpy(Lens,NextLens,sizeof Lens);memset(NextLens,0,sizeof NextLens);return 0;}\nint ReadBlock(void){diskReads++;return 0;}\nint WriteBlock(void){diskWrites++;return 0;}\nint Mark(int a,int b,int kind){(void)a;(void)b;(void)kind;return 0;}\nint Alloc(void){attempts++;ok=!(failAt&&attempts==failAt);return ok;}\n`;
+function cLine(line) {
+  return line.replace(/\b(?:A|n)\b/g, name => name === 'A' ? 'L.data' : 'L.length');
+}
+function cSource(op){generate({operation:op,values:[],memory:32,trace:false});let seen=new Set();function visit(name){if(seen.has(name)||!R.functions[name])return;seen.add(name);for(let m of R.functions[name].text.matchAll(/\b([A-Za-z_]\w*)\(/g))visit(m[1]);}visit('Run'+op);let funcs=[...seen].map(k=>R.functions[k]),protos=funcs.map(f=>`${f.type} ${f.name}(${f.params||'void'});`).join('\n');let lines=funcs.flatMap(f=>R.source.slice(f.start-1,f.end));return declaration+'\n'+protos+'\n'+lines.map(cLine).join('\n');}
+return {generate,parse,validate,catalog,cSource,declaration,get source(){return R.source.map(cLine);},R,copy};});

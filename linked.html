@@ -9,9 +9,9 @@
   <link rel="stylesheet" href="shell.css">
 <link rel="stylesheet" href="studio.css">
 <script defer src="js/site-shell.js"></script>
-<script defer src="js/engine.js"></script><script defer src="js/linked-engine.js"></script><script defer src="js/linked-content.js"></script><script defer src="js/linked-app.js"></script>
+<script defer src="js/engine.js"></script><script defer src="js/linked-engine.js"></script><script defer src="js/linked-content.js"></script><link rel="stylesheet" href="concept-guide.css"><script defer src="js/concept-guide.js"></script><script defer src="js/linked-app.js"></script>
 <meta name="theme-color" content="#187c68"></head>
-<body class="linked-page">
+<body class="chapter-explainer linked-page">
   <aside class="sidebar">
     <a class="brand" href="index.html" aria-label="知序首页"><span class="brand-icon">序</span><span>知序<span class="brand-sub">DATA STRUCTURE LAB</span></span></a>
     <div class="course-label">你的 408 学习实验室</div><div class="side-caption">学习目录 <span>01 / 08</span></div>
@@ -31,16 +31,17 @@
     <main>
       <section class="page-intro"><div><div class="eyebrow">CHAPTER 01 <span>线性表的链式表示</span></div><h1>链表<span>数据不必相邻，连接自有顺序。</span></h1><p>跟随每一次指向变化，理解节点如何接入、断开、逆置与释放。</p></div><div class="lesson-progress"><span id="completed-count">0 / 13</span><small>算法演示已完成</small><div class="progress-track"><div id="completion-fill"></div></div></div></section>
       <div class="tabs linked-tabs" role="tablist" aria-label="链表学习视图">
+        <button role="tab" id="tab-demo" aria-controls="view-demo" data-view="demo" aria-selected="true" class="active" tabindex="0">逐行演示</button>
         <button role="tab" id="tab-concept" aria-controls="view-concept" data-view="concept" aria-selected="false" tabindex="-1">概念导读</button>
-        <button role="tab" id="tab-demo" aria-controls="view-demo" data-view="demo" aria-selected="true" class="active" tabindex="0">逐行演示 <span class="tab-mark">LAB</span></button>
         <button role="tab" id="tab-compare" aria-controls="view-compare" data-view="compare" aria-selected="false" tabindex="-1">结构对比</button>
         <button role="tab" id="tab-quiz" aria-controls="view-quiz" data-view="quiz" aria-selected="false" tabindex="-1">自测练习</button>
         <button role="tab" id="tab-pitfalls" aria-controls="view-pitfalls" data-view="pitfalls" aria-selected="false" tabindex="-1">易错实验</button>
       </div>
       <section id="view-demo" class="view" role="tabpanel" aria-labelledby="tab-demo">
-        <div class="kind-heading"><div class="segmented" aria-label="链表类型"><button data-kind="single" aria-pressed="true" class="selected">单链表</button><button data-kind="double" aria-pressed="false">双链表</button><button data-kind="circular" aria-pressed="false">循环单链表</button></div><span class="hint-text">统一带头节点 · 原创 C 示例</span></div>
+        <details class="chapter-setup" open>
+<summary>设置算法与输入</summary>
+<div class="kind-heading"><div class="segmented" aria-label="链表类型"><button data-kind="single" aria-pressed="true" class="selected">单链表</button><button data-kind="double" aria-pressed="false">双链表</button><button data-kind="circular" aria-pressed="false">循环单链表</button></div><span class="hint-text">统一带头节点 · 原创 C 示例</span></div>
         <div id="operation-list" class="operation-list" aria-label="链表算法"></div>
-        <div class="lesson-brief"><div><span id="lesson-category">SINGLY LINKED LIST</span><h2 id="lesson-title">按位插入</h2><p id="lesson-focus"></p></div><button id="download-code" class="secondary">↓ 下载 C 示例</button></div>
         <form id="input-form" class="input-panel linked-input" novalidate>
           <label class="array-input"><span id="array-label">初始数据节点</span><input id="array-input" value="12, 25, 37" placeholder="最多 8 个整数；留空为空表" autocomplete="off"></label>
           <label id="position-field">位置 i <input id="position-input" type="number" step="1" value="2"></label>
@@ -49,18 +50,24 @@
           <button type="submit" class="primary">生成演示 ↗</button><div id="input-error" role="alert" hidden></div><div id="input-dirty" hidden>输入已修改，点击“生成演示”后生效；下方仍是上一次生成的状态。</div>
         </form>
         <div class="scenario-row"><span>快速试试</span><button data-scenario="normal">普通情况</button><button data-scenario="empty">空表</button><button data-scenario="single">单节点</button><button data-scenario="head">首位操作</button><button data-scenario="tail">尾部操作</button><button data-scenario="invalid">位置越界</button><button data-scenario="duplicate">重复值</button><button data-scenario="failure">申请失败</button></div>
-        <div class="lab-grid linked-lab-grid">
+        </details>
+<div class="lab-grid linked-lab-grid">
           <section class="code-panel panel"><div class="panel-head"><h2><span class="tiny-icon">{ }</span> 算法代码</h2><span class="file-label">C / <span id="source-name"></span></span></div><div class="code-note"><span class="status-dot"></span> 高亮 = 执行后 <span class="critical-note">● 链接 / 内存步骤</span></div><div id="code-lines" class="code-lines" aria-label="链表算法源代码"></div><details class="definition"><summary>结构体、示例前提与符号约定</summary><pre id="definition-code"></pre><p id="preconditions"></p><p>malloc 失败通过输入选项模拟。Visit 由调用方提供。图中使用符号节点身份；free 后仅保留观察墓碑。函数返回后保留退出前记录。</p></details><div class="complexity-note"><span>复杂度</span><p id="complexity"></p></div></section>
           <section class="visual-panel panel"><div class="panel-head"><h2><span class="tiny-icon">⌁</span> 节点与链接</h2><span id="state-badge" class="state-badge">尚未执行</span></div>
-            <div class="visual-inner linked-visual-inner"><div class="graph-note"><span id="graph-type"></span><span>点击节点可观察字段</span></div><div class="node-scroll"><svg id="node-graph" role="group" aria-label="链表节点与指针图"></svg></div>
-              <div class="legend linked-legend"><span><i class="legend-logical"></i>普通节点</span><span><i class="legend-read"></i>本步访问</span><span><i class="legend-write"></i>本步改写</span><span><i class="legend-detached"></i>不在 L 主链</span><span><i class="legend-freed"></i>已释放</span></div>
+            <div class="visual-inner linked-visual-inner"><div class="graph-note"><span id="graph-type"></span><span>点击节点可观察字段</span></div><div class="lesson-brief"><div><span id="lesson-category">SINGLY LINKED LIST</span><h2 id="lesson-title">按位插入</h2><p id="lesson-focus"></p></div><button id="download-code" class="secondary">↓ 下载 C 示例</button></div>
+<div class="chapter-diagram"><div class="node-scroll"><svg id="node-graph" role="group" aria-label="链表节点与指针图"></svg></div>
+              <div class="legend linked-legend"><span><i class="legend-logical"></i>普通节点</span><span><i class="legend-read"></i>本步访问</span><span><i class="legend-write"></i>本步改写</span><span><i class="legend-detached"></i>不在 L 主链</span><span><i class="legend-freed"></i>已释放</span></div></div>
+<section class="chapter-transport playback panel" aria-label="链表演示控制">
+  <div class="transport"><button id="reset" class="icon-button" title="回到初始状态" aria-label="重置演示">↺</button><button id="previous" class="secondary">← 上一步</button><button id="play" class="play-button">▶ 播放</button><button id="next" class="secondary">下一步 →</button></div>
+  <div class="timeline-row"><span id="step-counter">0 / 0</span><input id="timeline" type="range" min="0" max="1" value="0" aria-label="选择执行步骤"><span id="write-counter">链接改写 0 次</span></div>
+  <div class="playback-options"><label class="prediction-toggle"><input id="predict-toggle" type="checkbox">预测下一步</label><label class="speed-label">速度 <select id="speed"><option value="1800">慢速</option><option value="1000" selected>正常</option><option value="400">快速</option></select></label><label class="speed-label">暂停点 <select id="breakpoint"><option value="none">不设暂停点</option><option value="link">改写链接前</option><option value="free">释放节点前</option><option value="critical">链接 / 内存前</option></select></label></div><p id="pause-message" class="pause-message" aria-live="polite" hidden></p></section>
+
               <div id="chain-summary" class="chain-summary"></div><div id="pointer-vars" class="pointer-vars" aria-label="指针变量"></div><div id="scalar-vars" class="variables" aria-label="标量与操作统计"></div>
               <div class="explanation" aria-live="polite"><div class="explanation-top"><span id="step-phase"></span><span id="step-line"></span></div><h3 id="step-action"></h3><p id="step-explanation"></p><p id="step-detail" class="detail-text"></p></div>
               <div id="prediction" class="prediction" hidden><div class="eyebrow">先想一想</div><h3>下一步会发生什么？</h3><div id="prediction-options"></div><p id="prediction-feedback" aria-live="polite"></p><button id="prediction-reveal" type="button" class="primary" hidden>查看这一步 →</button></div>
             </div>
           </section>
         </div>
-        <section class="playback panel" aria-label="链表演示控制"><div class="playback-top"><div class="transport"><button id="reset" class="icon-button" title="回到初始状态" aria-label="重置演示">↺</button><button id="previous" class="secondary">← 上一步</button><button id="play" class="play-button">▶ 播放</button><button id="next" class="secondary">下一步 →</button></div><div class="playback-options"><label class="prediction-toggle"><input id="predict-toggle" type="checkbox">预测下一步</label><label class="speed-label">速度 <select id="speed"><option value="1800">慢速</option><option value="1000" selected>正常</option><option value="400">快速</option></select></label><label class="speed-label">暂停点 <select id="breakpoint"><option value="none">不设暂停点</option><option value="link">改写链接前</option><option value="free">释放节点前</option><option value="critical">链接 / 内存前</option></select></label></div></div><div class="timeline-row"><span id="step-counter">0 / 0</span><input id="timeline" type="range" min="0" max="1" value="0" aria-label="选择执行步骤"><span id="write-counter">链接改写 0 次</span></div><p id="pause-message" class="pause-message" aria-live="polite" hidden></p></section>
         <div class="inspection-grid"><section class="panel node-inspector"><div class="panel-head"><h2>节点观察器</h2><select id="node-select" aria-label="选择观察节点"></select></div><div id="node-details"></div></section><section class="panel result-panel"><div class="panel-head"><h2>执行结果与操作统计</h2><button id="reuse-result" class="text-button" disabled>用结果继续操作 →</button></div><div id="result-details"></div></section></div>
         <details class="panel history-panel"><summary>执行记录 <span id="history-count"></span><span>点击记录可回到对应步骤</span></summary><div id="history-list"></div></details>
         <div class="takeaway"><span>本节要点</span><p id="takeaway"></p><button data-view="quiz" class="text-button">进入自测练习 →</button></div>

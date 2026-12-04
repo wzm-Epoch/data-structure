@@ -58,3 +58,119 @@ const raw=[
 ['改动非关键活动持续时间一定不改工期？',['一定','不一定','总会减小'],1,'超过余量后可能改变工期与关键路径。']
 ];
 const quizzes=raw.map(([question,choices,answer,explanation],id)=>({id,question,choices,answer,explanation}));return {presets,concepts,pitfalls,quizzes};});
+
+if (typeof window !== 'undefined') (() => {
+  const route={directed:false,weighted:true,vertices:['A','B','C'].map((label,i)=>({id:i+1,label})),
+    edges:[{u:1,v:2,w:5},{u:1,v:3,w:1},{u:3,v:2,w:1}]};
+  const split={...route,edges:[{u:1,v:2,w:2},{u:1,v:3,w:2},{u:3,v:2,w:1}]};
+  const presets=GraphContent.presets;
+  const example=(name,operation,observe,opts={})=>({name,observe,
+    options:{operation,graph:route,start:0,target:1,whole:false,...opts},
+    fields:[['graph','图（顶点、边和类型，JSON）'],['start','起点下标'],['target','终点下标']],
+    cost:(t,s)=>{
+      const name=i=>s.graph.vertices[i]?.label;
+      if (['bfsPath','dijkstra','floyd'].includes(operation)) {
+        const r=GraphEngine.pathResult(t,s.start,s.target);
+        return r.status+(r.path.length?' · '+r.path.map(name).join(' → ')+' · '+(operation==='bfsPath'?'边数 ':'总权 ')+r.distance:'')+
+          '。本页使用矩阵扫描，BFS 和 Dijkstra 在全图规模下最坏 O(V²)，Floyd 为 O(V³)。';
+      }
+      if (['prim','kruskal'].includes(operation)) return '生成森林总权 '+s.total+'。逐边核对所选边，孤立顶点也属于森林。';
+      return '检查 '+s.checks+' 次，入队 '+s.enqueues+' 次。'+
+        (operation==='critical'&&!s.cycle?'工期 '+s.duration+'，已保存关键路径 '+s.pathCount+' 条'+(s.truncated?'（已截断）':'')+'。':'');
+    }});
+  GraphContent.guide={
+    title:'图 · 同一张路线图，三种目标',
+    sections:[
+      ['先问最少什么','从 A 去 B。直达用一段、收费 5，经 C 用两段、总收费 2。如果问题换成铺设能连接所有站点的道路，又要优化什么？',
+       [['路线图',['A —5— B','A —1— C','C —1— B']]]],
+      ['对照边与两种存储','顶点位置只是布局。无向边在邻接矩阵中双向出现，任务依赖弧有方向。has=0 表示无边；has=1 且 weight=0 是零权边。距离对角 0 表示空路径。'],
+      ['任务决定算法和代价','最少边数可用 BFS；非负权单源最短路可用 Dijkstra。当前 C 程序逐行扫描矩阵，完整 BFS 最坏 O(V²)，邻接表版本遍历可达部分的总代价至多 O(V+E)。矩阵版 Dijkstra 还线性选择候选，最坏 O(V²)。'],
+      ['比较发现、选点和松弛','对同一输入和端点，分别从 A 找 B。观察 BFS 的发现时刻与队列，再观察 Dijkstra 哪个点先确定、B 的暂定距离如何由 5 降到 2。'],
+      ['根据输出目标选方法','点对最短路、最小生成森林、拓扑顺序、AOE 关键路径回答不同问题。下方第二张三角图案例更换权值后，可以比较最短路径树与最小生成树的不同边集。']
+    ],
+    prediction:[['最少边数与最低总权会选同一路线吗？',['都会直达','直达边少，经 C 更便宜'],1,'BFS 按边数扩展，Dijkstra 累加非负边权。']],
+    transfer:[
+      ['每段接驳代价相同，问最少经过几段。',['BFS','Prim'],0,'只需按边数扩展，生成森林优化的是另一种目标。'],
+      ['所有城市都要以尽量低的总造价连通，输入可能不连通。',['Dijkstra','最小生成森林'],1,'在每个连通分量内选择生成树，最小化所选边的总权。'],
+      ['非负时长且无环的任务网，问总工期及无余量活动。',['拓扑顺序','AOE 关键路径'],1,'拓扑顺序用于计算最早／最迟时刻；余量和工期需要时长。'],
+      ['有向依赖只要求给出一种可行顺序。',['Kahn','Floyd'],0,'不断取零入度顶点，剩余顶点说明有环阻塞。'],
+      ['不同路段收费且都非负，从一个出发点问最低费用。',['BFS','Dijkstra'],1,'按总权确定距离。含负边时须重新选算法。']
+    ],
+    cases:[
+      {...example('BFS · 最少边数','bfsPath','观察 B 首次发现时的距离 1。'),id:'unweighted-route'},
+      example('Dijkstra · 最小总权','dijkstra','依次观察 A、C、B 确定，B 的距离改写为 2。'),
+      example('DFS · 递归帧','dfs','对照 BFS，观察先深入后回退。'),
+      example('Prim · 非连通森林','prim','观察分量之间如何重新开启，零权是一条真实边。',{graph:presets['非连通图']}),
+      example('Kruskal · 与 Prim 同图','kruskal','按权值取候选，找出连接不同集合的边。',{graph:presets['非连通图']}),
+      example('Floyd · 负环影响点对','floyd','从 A 到 D 可经过负环，无法恢复有限最短路。',{graph:presets['负环及影响'],target:3}),
+      example('Kahn · 残余含环下游','topo','看出残余包含被环阻塞的后续顶点。',{graph:presets['有向环']}),
+      example('AOE · 多源多汇','critical','所有源从 0 开始，共用全局工期，先算余量再列路径。',{graph:presets['多源多汇 AOE']}),
+      {...example('Dijkstra · 拒绝负权','dijkstra','负权输入会报错，上一条轨迹保留；可先把负边改成非负。',{graph:presets['有向负权']}),rejected:true},
+      example('孤立顶点 · 不可达','bfsPath','B 未发现，不能恢复路径。',{graph:presets['孤立顶点']}),
+      example('最短路径树 · 第二张图','dijkstra','从 A 到 B 和 C 分别选择权 2 的直达边。',{graph:split}),
+      {...example('最小生成树 · 第二张图','kruskal','先选择 B–C，再连接 A。边集与最短路径树不同。',{graph:split}),id:'mst'}
+    ],
+    decorate({diagram},model) {
+      const g=presets['零权与等长路径'],s=GraphEngine.storage(g);
+      model.innerHTML='<label>选择顶点<select id="cg-model-vertex"></select></label>'+
+        '<h4>点选一条边</h4><div class="cg-choices" id="cg-model-edges"></div>'+
+        '<h4 id="cg-model-matrix-title"></h4><div class="cg-choices" id="cg-model-matrix"></div>'+
+        '<p id="cg-model-edge-status" aria-live="polite"></p><div class="cg-visual"></div>';
+      const select=model.querySelector('select'), display=model.querySelector('.cg-visual');
+      const matrix=model.querySelector('#cg-model-matrix'), edges=model.querySelector('#cg-model-edges');
+      const title=model.querySelector('#cg-model-matrix-title'), status=model.querySelector('#cg-model-edge-status');
+      const label=i=>g.vertices[i].label;
+      let u=0, v=1;
+      function button(group,text,click) {
+        const b=document.createElement('button');
+        b.type='button'; b.textContent=text; b.onclick=click; group.append(b);
+        return b;
+      }
+      const cells=g.vertices.map(({label},i)=>{
+        select.add(new Option(label,i));
+        return button(matrix,label,()=>{v=i;update();});
+      });
+      const edgeButtons=g.edges.map(edge=>{
+        const a=g.vertices.findIndex(x=>x.id===edge.u), b=g.vertices.findIndex(x=>x.id===edge.v);
+        return {a,b,control:button(edges,label(a)+' — '+label(b)+'（权 '+edge.w+'）',()=>{u=a;v=b;update();})};
+      });
+      function update(){
+        select.value=u;
+        title.textContent='邻接矩阵 · '+label(u)+' 行';
+        cells.forEach((b,i)=>{
+          b.textContent=label(i)+' · '+(s.matrix[u][i]??'无边');
+          b.setAttribute('aria-pressed',String(i===v));
+        });
+        edgeButtons.forEach(({a,b,control})=>control.setAttribute('aria-pressed',String(a===u&&b===v||a===v&&b===u)));
+        const weight=s.matrix[u][v];
+        status.textContent=label(u)+' → '+label(v)+' · '+(weight===null?'has = 0 · 无边':'has = 1 · weight = '+weight)
+          +(u===v?'。顶点到自身的空路径距离为 0。':'');
+        display.innerHTML=diagram([['同一顶点的邻接表',s.matrix[u].flatMap((w,i)=>w===null?[]:[label(i)+'（权 '+w+'）'])]]);
+      }
+      select.onchange=()=>{u=Number(select.value);v=u;update();};
+      update();
+    },
+    observe(t,s) {
+      const label=i=>s.graph.vertices[i]?.label??'无';
+      const dist=n=>n===GraphEngine.INF?'∞':n;
+      const vertices=s.graph.vertices.map((v,i)=>({key:i+' · id='+v.id,value:v.label,
+        note:[(t.operation==='dijkstra'?s.settled[i]:s.visited[i])&&'已发现或确定',s.candidate===i&&'候选',s.parent[i]>=0&&('前驱 '+label(s.parent[i]))].filter(Boolean).join(' · ')}));
+      const edges=s.graph.edges.map(e=>{const u=s.graph.vertices.findIndex(v=>v.id===e.u),v=s.graph.vertices.findIndex(v=>v.id===e.v);
+        return label(u)+(s.graph.directed?' → ':' — ')+label(v)+' · '+e.w;});
+      const chosen=s.chosen.slice(0,s.n).flatMap((row,u)=>row.slice(0,s.n).flatMap((v,i)=>v&&(s.graph.directed||u<i)?[label(u)+' → '+label(i)]:[]));
+      return {rows:[['顶点',vertices],['真实边',edges],['队列 · 队头到队尾',s.queue?.slice(s.qh,s.qt).map(label)||[]]],
+        facts:[['起点／终点',[label(s.start),label(s.target)]],['发现标志',s.visited.slice(0,s.n)],['前驱',s.parent.slice(0,s.n).map(label)],
+          ['边数距离',s.level.slice(0,s.n)],['权值距离',s.dist.slice(0,s.n).map(dist)],['已选边',chosen],['输出顺序',s.out.slice(0,s.oc).map(label)],
+          ['条件／候选比较',s.comparison],['调用帧',s.frames.map(f=>[f.name,f.vars])],['读／写',[s.reads,s.changed]],['松弛／距离更新／入队',[s.relaxations,s.updates,s.enqueues]],
+          ['入度／残余',t.operation==='topo'?[s.indegree?.slice(0,s.n),s.indegree.slice(0,s.n).flatMap((d,i)=>d>0?[label(i)]:[])]:undefined],
+          ['最早／最晚／工期',t.operation==='critical'?[s.ve.slice(0,s.n),s.vl.slice(0,s.n),s.duration]:undefined],
+          ['边的余量',t.operation==='critical'?s.graph.edges.map(e=>{
+            const u=s.graph.vertices.findIndex(v=>v.id===e.u),v=s.graph.vertices.findIndex(v=>v.id===e.v);return [label(u)+' → '+label(v),s.slack[u][v]];
+          }):undefined],['关键路径',t.operation==='critical'?s.paths.slice(0,s.pathCount).map((p,i)=>p.slice(0,s.pathLength[i]).map(label)):undefined],
+          ['起点的距离／负环影响',t.operation==='floyd'?[s.distance[s.start]?.slice(0,s.n).map(dist),s.affected[s.start]?.slice(0,s.n)]:undefined]]};
+    },
+    links:[['最少边数轨迹',{case:0}],['同一起点做 BFS / Dijkstra 对照',{case:0,view:'compare',group:'bfsPath,dijkstra'}],
+      ['Prim 与 Kruskal',{case:3}],['Floyd 负环',{case:5}],['Kahn 残余',{case:6}],['AOE 工期',{case:7}],
+      ['最短路径树与生成树不同',{case:10,view:'compare',group:'prim,dijkstra'}]]
+  };
+})();

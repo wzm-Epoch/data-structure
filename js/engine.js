@@ -7,37 +7,37 @@
   const names = { insert: '插入', delete: '删除', access: '按位查找' };
   const sources = {
     insert: [
-      'bool ListInsert(SqList *L, int i, int e) {',
+      'Status ListInsert(SqList *L, int i, ElemType e) {',
       '    int j;',
-      '    if (i < 1 || i > L->length + 1)',
-      '        return false;',
-      '    if (L->length == MAXSIZE)',
-      '        return false;',
+      '    if (i < 1 || i > L->length + 1)     // 合法位置为 1..length+1',
+      '        return ERROR;',
+      '    if (L->length == MAXSIZE)           // 表满，没有空位',
+      '        return ERROR;',
       '    for (j = L->length; j >= i; --j)',
-      '        L->data[j] = L->data[j - 1];',
-      '    L->data[i - 1] = e;',
+      '        L->data[j] = L->data[j - 1];    // 从后向前右移，避免覆盖',
+      '    L->data[i - 1] = e;                 // 第 i 个位置对应下标 i-1',
       '    ++L->length;',
-      '    return true;',
+      '    return OK;',
       '}'
     ],
     delete: [
-      'bool ListDelete(SqList *L, int i, int *e) {',
+      'Status ListDelete(SqList *L, int i, ElemType *e) {',
       '    int j;',
-      '    if (i < 1 || i > L->length)',
-      '        return false;',
-      '    *e = L->data[i - 1];',
+      '    if (i < 1 || i > L->length)         // 合法位置为 1..length',
+      '        return ERROR;',
+      '    *e = L->data[i - 1];                // 先保存被删元素再覆盖',
       '    for (j = i; j < L->length; ++j)',
-      '        L->data[j - 1] = L->data[j];',
+      '        L->data[j - 1] = L->data[j];    // 从前向后左移，填补空位',
       '    --L->length;',
-      '    return true;',
+      '    return OK;',
       '}'
     ],
     access: [
-      'bool GetElem(const SqList *L, int i, int *e) {',
-      '    if (i < 1 || i > L->length)',
-      '        return false;',
-      '    *e = L->data[i - 1];',
-      '    return true;',
+      'Status GetElem(const SqList *L, int i, ElemType *e) {',
+      '    if (i < 1 || i > L->length)         // 合法位置为 1..length',
+      '        return ERROR;',
+      '    *e = L->data[i - 1];                // 按下标直接定位，无须遍历',
+      '    return OK;',
       '}'
     ]
   };
@@ -79,7 +79,7 @@
       steps.push(clone(s));
     }
     function finish(line, result, reason) {
-      push(line, '函数返回', `返回 ${result}`, reason,
+      push(line, '函数返回', result ? '返回 OK' : '返回 ERROR', reason,
         result ? '本次操作成功。可回退检查中间状态，或更换输入重新演示。' : '本次操作失败，顺序表保持不变。',
         { result, done: true });
     }
@@ -92,14 +92,14 @@
       `i = ${position}，本次合法位置为 ${upper < 1 ? '无（空表不能访问或删除）' : `1 到 ${upper}`}。`,
       `越界条件为 ${invalid ? 'true，进入返回失败分支' : 'false，继续执行'}。`, { condition: invalid });
     if (invalid) {
-      finish(operation === 'access' ? 3 : 4, false, '位置不合法，返回 false；没有读写表中元素。');
+      finish(operation === 'access' ? 3 : 4, false, '位置不合法，返回 ERROR；没有读写表中元素。');
       return { operation, capacity, source: sources[operation].slice(), steps };
     }
     if (operation === 'insert') {
       const full = s.length === capacity;
       push(5, '条件判断', '检查顺序表是否已满', `length = ${s.length}，MAXSIZE = ${capacity}。`,
         `length == MAXSIZE 为 ${full}。${full ? '没有空闲容量，不能插入。' : '有足够容量，可以继续。'}`, { condition: full });
-      if (full) finish(6, false, '顺序表已满，返回 false；没有移动元素。');
+      if (full) finish(6, false, '顺序表已满，返回 ERROR；没有移动元素。');
       else {
         s.vars.j = s.length;
         push(7, 'for · 初始化', '初始化 j 为当前表长', `令 j = length = ${s.length}。`, '右移从表尾开始：先为后面的元素腾出位置。');
@@ -154,7 +154,7 @@
     return { operation, capacity, source: sources[operation].slice(), steps };
   }
   function declaration(capacity) {
-    return `#include <stdbool.h>\n#define MAXSIZE ${capacity}\ntypedef struct {\n    int data[MAXSIZE];\n    int length;\n} SqList;`;
+    return `#include <stdbool.h>\n#include <stdlib.h>\n\n#define OK 1\n#define ERROR 0\n#define OVERFLOW -2\n\ntypedef int Status;\ntypedef int ElemType;\n\n#define MAXSIZE ${capacity}\n\ntypedef struct {\n    ElemType data[MAXSIZE];   // 有效元素为 data[0..length-1]\n    int length;               // 当前表长\n} SqList;`;
   }
   return { names, sources, parseInput, generate, declaration };
 });

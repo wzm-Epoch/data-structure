@@ -1,5 +1,5 @@
 (function(g,f){if(typeof module==='object')module.exports=f(require('./search-runtime'));else f(g.SearchRuntime);})(globalThis,function(R){const F=R.define;
-F('Find','Node *','Node *p, int key','int c',`
+F('Find','BSTNode *','BSTNode *p, KeyType key','int c',`
 while (p != NULL) {
 p = Visit(p);
 c = Cmp(key,p->key);
@@ -15,7 +15,7 @@ p = p->right;
 }
 return NULL;
 `);
-for(const [name,side]of [['Minimum','left'],['Maximum','right']])F(name,'Node *','Node *p','',`
+for(const [name,side]of [['Minimum','left'],['Maximum','right']])F(name,'BSTNode *','BSTNode *p','',`
 if (p == NULL) {
 return NULL;
 }
@@ -26,7 +26,7 @@ p = Visit(p);
 }
 return p;
 `);
-F('Inorder','int','Node *p','int r',`
+F('Inorder','int','BSTNode *p','int r',`
 if (p == NULL) {
 return 0;
 }
@@ -37,7 +37,7 @@ oc = oc+1;
 r = Inorder(p->right);
 return 1;
 `);
-for(const [name,sign]of [['Predecessor','>'],['Successor','<']])F(name,'Node *','Node *p, int key','Node *best; int c',`
+for(const [name,sign]of [['Predecessor','>'],['Successor','<']])F(name,'BSTNode *','BSTNode *p, KeyType key','BSTNode *best; int c',`
 best = NULL;
 while (p != NULL) {
 p = Visit(p);
@@ -52,25 +52,25 @@ p = p->${sign==='>'?'left':'right'};
 }
 return best;
 `);
-F('Height','int','Node *p','',`
+F('Height','int','BSTNode *p','',`
 if (p == NULL) {
 return 0;
 }
 return p->height;
 `);
-F('Update','int','Node *p','int l, r',`
+F('Update','int','BSTNode *p','int l, r',`
 l = Height(p->left);
 r = Height(p->right);
 p->height = Max(l,r)+1;
 return 0;
 `);
-F('Balance','int','Node *p','',`
+F('Balance','int','BSTNode *p','',`
 if (p == NULL) {
 return 0;
 }
 return Height(p->left)-Height(p->right);
 `);
-for(const [name,side,other]of [['RotateRight','left','right'],['RotateLeft','right','left']])F(name,'Node *','Node *p','Node *q, *t; int r',`
+for(const [name,side,other]of [['RotateRight','left','right'],['RotateLeft','right','left']])F(name,'BSTNode *','BSTNode *p','BSTNode *q, *t; int r',`
 q = p->${side};
 t = q->${other};
 p->${side} = t;
@@ -80,7 +80,7 @@ r = Update(q);
 rotations = rotations+1;
 return q;
 `);
-F('Rebalance','Node *','Node *p','int b, r; Node *q',`
+F('Rebalance','BSTNode *','BSTNode *p','int b, r; BSTNode *q',`
 if (p == NULL) {
 return p;
 }
@@ -107,7 +107,7 @@ return q;
 }
 return p;
 `);
-F('Insert','Node *','Node *p, int key','Node *q; int c',`
+F('Insert','BSTNode *','BSTNode *p, KeyType key','BSTNode *q; int c',`
 if (p == NULL) {
 q = New();
 if (q == NULL) {
@@ -134,7 +134,7 @@ p->right = q;
 q = Rebalance(p);
 return q;
 `);
-F('Delete','Node *','Node *p, int key','Node *q; int c, r',`
+F('Delete','BSTNode *','BSTNode *p, KeyType key','BSTNode *q; int c, r',`
 if (p == NULL) {
 return p;
 }
@@ -166,7 +166,7 @@ q = Rebalance(p);
 return q;
 `);
 // 红黑旋转同时维护父链接，NIL父信息单独通过修复参数传递。
-for(const [name,side,other]of [['RBLeft','right','left'],['RBRight','left','right']])F(name,'int','Node *p','Node *q, *t',`
+for(const [name,side,other]of [['RBLeft','right','left'],['RBRight','left','right']])F(name,'int','BSTNode *p','BSTNode *q, *t',`
 q = p->${side};
 t = q->${other};
 p->${side} = t;
@@ -191,7 +191,7 @@ p->parent = q;
 rotations = rotations+1;
 return 0;
 `);
-F('RBInsert','int','int key','Node *p, *parent, *z, *g, *u; int c, r',`
+F('RBInsert','int','KeyType key','BSTNode *p, *parent, *z, *g, *u; int c, r',`
 p = root;
 parent = NULL;
 while (p != NULL) {
@@ -277,14 +277,14 @@ r = RBLeft(g);
 }
 return RBBlackRoot();
 `);
-F('RBBlackRoot','int','','Node *p',`
+F('RBBlackRoot','int','','BSTNode *p',`
 p = root;
 if (p != NULL) {
 p->color = BLACK;
 }
 return 1;
 `);
-F('Transplant','int','Node *u, Node *v','Node *p',`
+F('Transplant','int','BSTNode *u, BSTNode *v','BSTNode *p',`
 p = u->parent;
 if (p == NULL) {
 root = v;
@@ -302,7 +302,7 @@ v->parent = p;
 }
 return 0;
 `);
-F('RBDelete','int','int key','Node *z, *y, *x, *xp, *p; int original, r',`
+F('RBDelete','int','KeyType key','BSTNode *z, *y, *x, *xp, *p; int original, r',`
 z = Find(root,key);
 if (z == NULL) {
 return 0;
@@ -401,5 +401,5 @@ xp = NULL;
 }
 `;
 fix=fix.replace('LEFT',branch('left','right','RBLeft','RBRight')).replace('RIGHT',branch('right','left','RBRight','RBLeft'));
-F('RBFix','int','Node *x, Node *xp','Node *w, *near, *far; int r',fix);
+F('RBFix','int','BSTNode *x, BSTNode *xp','BSTNode *w, *near, *far; int r',fix);
 return R;});

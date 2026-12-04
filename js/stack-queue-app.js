@@ -42,19 +42,23 @@
   $('operation-list').onclick = e => { const b = e.target.closest('[data-operation]'); if (b) choose(b.dataset.operation); };
   document.querySelectorAll('[data-kind]').forEach(el => el.onclick = () => choose(el.dataset.kind + '_add'));
   function integer(id) { const t = $(id).value.trim(); if (!/^[+-]?\d+$/.test(t)) throw new Error('请输入整数，不能留空。'); return Number(t); }
+  function installTrace(next) {
+    const l = Lab.catalog[operation];
+    trace = next; index = 0;
+    $('input-error').hidden = true; $('input-dirty').hidden = true;
+    $('lesson-category').textContent = Lab.kinds[kind()]; $('lesson-title').textContent = l.title;
+    $('lesson-focus').textContent = Content.conventions[kind()]; $('preconditions').textContent = Content.conventions[kind()];
+    $('definition-code').textContent = Lab.declaration(kind(), trace.capacity); $('source-name').textContent = l.fn;
+    $('code-lines').innerHTML = l.source.map((line, n) => `<div class="code-line" id="code-line-${n + 1}"><span class="line-number">${n + 1}</span><code>${esc(line)}</code></div>`).join('');
+    $('history-list').innerHTML = trace.steps.map((s, n) => `<button class="history-step" data-step="${n}"><span>${n}</span>${esc(s.action)}<small>${s.line ? '第 ' + s.line + ' 行' : '尚未执行'}</small></button>`).join('');
+    $('timeline').max = trace.steps.length - 1; render();
+  }
   function generate() {
     pause(); clearTransient();
     try {
       const l = Lab.catalog[operation];
       const next = Lab.generate({ operation, values: window.SequenceLab.parseInput($('array-input').value), capacity: array() ? Number($('capacity-input').value) : 8, front: kind() === 'circularQueue' ? integer('front-input') : 0, value: l.op === 'add' ? integer('value-input') : 0, failAt: $('allocation-field').hidden ? 0 : Number($('fail-input').value) });
-      trace = next; index = 0;
-      $('input-error').hidden = true; $('input-dirty').hidden = true;
-      $('lesson-category').textContent = Lab.kinds[kind()]; $('lesson-title').textContent = l.title;
-      $('lesson-focus').textContent = Content.conventions[kind()]; $('preconditions').textContent = Content.conventions[kind()];
-      $('definition-code').textContent = Lab.declaration(kind(), trace.capacity); $('source-name').textContent = l.fn;
-      $('code-lines').innerHTML = l.source.map((line, n) => `<div class="code-line" id="code-line-${n + 1}"><span class="line-number">${n + 1}</span><code>${esc(line)}</code></div>`).join('');
-      $('history-list').innerHTML = trace.steps.map((s, n) => `<button class="history-step" data-step="${n}"><span>${n}</span>${esc(s.action)}<small>${s.line ? '第 ' + s.line + ' 行' : '尚未执行'}</small></button>`).join('');
-      $('timeline').max = trace.steps.length - 1; render();
+      installTrace(next);
     } catch (e) { $('input-error').textContent = e.message; $('input-error').hidden = false; }
   }
   $('input-form').onsubmit = e => { e.preventDefault(); generate(); };
@@ -99,7 +103,8 @@
     $('timeline').value = index; $('step-counter').textContent = `${index} / ${trace.steps.length - 1}`; $('write-counter').textContent = `当前 ${values.length} 个逻辑元素`;
     $('previous').disabled = index === 0; $('next').disabled = s.done; $('play').disabled = s.done || $('predict-toggle').checked;
     $('reuse-result').disabled = !s.done || values.length > (s.memory.length ? 12 : 8);
-    $('result-details').textContent = s.done ? `${['empty', 'full'].includes(l.op) ? '判断结果' : '操作返回'}：${s.result}；逻辑序列 [${values.join(', ')}]${'*e' in s.vars ? `；*e：${s.vars['*e'] === null ? '未写入' : s.vars['*e']}` : ''}。` : '尚未返回；当前显示逐句执行的中间状态。';
+    const outcome = ['empty', 'full'].includes(l.op) ? String(s.result) : s.result ? 'OK' : 'ERROR';
+    $('result-details').textContent = s.done ? `${['empty', 'full'].includes(l.op) ? '判断结果' : '操作返回'}：${outcome}；逻辑序列 [${values.join(', ')}]${'*e' in s.vars ? `；*e：${s.vars['*e'] === null ? '未写入' : s.vars['*e']}` : ''}。` : '尚未返回；当前显示逐句执行的中间状态。';
     document.querySelectorAll('.history-step').forEach(el => el.classList.toggle('active', Number(el.dataset.step) === index));
     if (s.done) { pause(); if (s.result || ['empty', 'full'].includes(l.op)) { completed.add(l.key); persist(); } }
   }
@@ -154,4 +159,28 @@
   function clearProgress() { completed.clear(); mastered.clear(); persist(); quizzes(); sync(); }
   $('clear-progress').onclick = clearProgress; $('mobile-clear').onclick = clearProgress;
   quizzes(); persist(); sync(); showView('demo'); generate();
+
+  ConceptGuide.mount(Content.guide, Lab, {
+    fields:['array-input','capacity-input','front-input','value-input','fail-input'],
+    load(o) {
+      operation=o.operation;
+      $('array-input').value=o.values.join(', ');
+      $('capacity-input').value=o.capacity;
+      $('front-input').value=o.front;
+      $('value-input').value=o.value;
+      $('fail-input').value=o.failAt;
+      sync();
+      generate();
+    },
+    save() {
+      const key = operation, previous = trace, position = index;
+      return () => {
+        operation = key;
+        sync();
+        installTrace(previous);
+        jump(position);
+      };
+    },
+    restore() { $('input-dirty').hidden = false; }
+  });
 })();

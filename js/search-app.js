@@ -50,4 +50,27 @@ const html=variants.map((v,j)=>{try{const opts={...base,...v},row=E.compare(opts
 $('compare-results').onclick=e=>{const b=e.target.closest('[data-comparison]');if(!b)return;safely(()=>{const v=comparisonTraces[b.dataset.comparison];if(trace?.comparisonKey&&comparisonTraces[trace.comparisonKey]){comparisonTraces[trace.comparisonKey].index=index;}if(!v.trace)v.trace=E.generate(v.options);v.trace.comparisonKey=b.dataset.comparison;load(v.trace);index=v.index;continuation=null;const o=v.options;$('family').value=E.catalog[o.operation].kind;operations();$('operation').value=o.operation;fields();$('values').value=o.values.join(',');$('key').value=o.key;$('order').value=o.m;$('size').value=o.M;$('block-size').value=o.blockSize;$('index-binary').checked=o.indexBinary;$('range-a').value=o.a;$('range-b').value=o.b;$('fail-at').value='0';$('sequence').value='[]';render();view('demo');});};
 document.addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||$('view-demo').hidden)return;if(e.key==='ArrowRight'){e.preventDefault();next();}if(e.key==='ArrowLeft'){e.preventDefault();jump(index-1);}if(e.code==='Space'){e.preventDefault();play();}});
 operations();$('operation').value='binary';fields();view('demo');build();
+
+ConceptGuide.mount(C.guide,E,{
+  fields:['family','operation','values','key','order','size','block-size','index-binary','sequence','fail-at','range-a','range-b','experiment','queries'],
+  load(o) {
+    continuation=null;
+    $('family').value=E.catalog[o.operation].kind; operations();
+    $('operation').value=o.operation; fields();
+    $('values').value=o.values.join(','); $('key').value=o.key;
+    $('order').value=o.m; $('size').value=o.M; $('block-size').value=o.blockSize; $('index-binary').checked=o.indexBinary;
+    $('sequence').value=JSON.stringify(o.sequence); $('fail-at').value=o.failAt;
+    $('range-a').value=o.a; $('range-b').value=o.b;
+    build();
+  },
+  save(){
+    const family=$('family').value,state=continuation,previous=trace,position=index;
+    return ()=>{$('family').value=family;continuation=state;operations();load(previous);jump(position);};
+  },
+  restore(){fields();$('dirty').hidden=false;},
+  compare(group,o){
+    if(group) $('experiment').value=group;
+    $('queries').value=[o.key,13,2].join(',');
+  }
+});
 })();

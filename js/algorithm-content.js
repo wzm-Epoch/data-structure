@@ -67,3 +67,63 @@ const raw=[
 ];const quiz=raw.map((r,i)=>({id:i,question:r[0],choices:i%2?[r[2],r[1]]:[r[1],r[2]],answer:i%2?1:0,explanation:r[3]}));
 g.AlgorithmContent={details,dpGuides,reuse,comparisons,pitfalls,quiz};if(typeof module==='object')module.exports=g.AlgorithmContent;
 })(globalThis);
+
+if (typeof window !== 'undefined') (() => {
+  const bag={weights:[2],values:[3],capacity:4};
+  const example=(name,operation,observe,input=AlgorithmEngine.catalog[operation].example)=>({name,observe,options:{operation,input},
+    fields:[['input','案例参数（JSON）']],
+    cost:(_t,s)=>'答案 '+s.answer+' · 调用 '+s.counters.calls+'，更新 '+s.counters.updates+'，搜索扩展 '+s.counters.nodes+
+      '，剪枝 '+s.counters.prunes+'。'+(['pack1','complete'].includes(operation)?' 容量表按物品逐轮更新，时间 O(nC)，主要值表 O(C)。':'')});
+  AlgorithmContent.guide={
+    title:'算法设计 · 只改一个约束，策略会变吗',
+    sections:[
+      ['用有限预算选物品','背包容量 4，物品重量 2、价值 3。题目是每种只能用一次、可以重复，还是允许按比例拆分？同样的数字可对应不同最优值。',
+       [['同一背包',['容量 4','物品重量 2','物品价值 3']]]],
+      ['从目标和选择建立状态','选择物品以最大化总价值，同时使总重量不超过容量。D 是值，K 标记是否已算，R 标记是否可达。恢复物品须同步保存选择证据。',
+       [['容量 c',['0','1','2','3','4']],['一次转移',['不选：D[c]','选：读 D[c−2]+3']]]],
+      ['问清可用的最优性依据','分治拆成可独立求解的子问题；重叠子问题和最优子结构使动态规划可复用状态。贪心需要证明当前选择可扩展为最优解。回溯依约束剪不可行分支，分支限界还可用可靠上界剪掉无法改善的分支。'],
+      ['让正序和倒序各走一遍','先看 0/1 背包如何使容量 c 读到上一轮的 c−2，再看完全背包如何在同一轮读到已更新值。两者分别应得到 3 和 6，核对最优值及恢复数据。'],
+      ['换一条约束再判断','限制每件次数、允许拆分、要求首条路径或最短路径，都会改变可行状态或求解策略。按调用、状态更新、节点、剪枝分别记代价。']
+    ],
+    prediction:[['0/1 背包按容量递增更新，c=4 会读到哪个 c=2 值？',['旧值 0','本轮刚更新的 3'],1,'这会把同一物品计入第二次。倒序让 c=4 先于 c=2 更新。']],
+    transfer:[
+      ['每种物品允许无限次使用，物品重量为正。',['0/1 倒序','完全背包正序'],1,'正序允许读取本轮较小容量的最优值。'],
+      ['物品允许拆分，价值随份额线性，重量为正。',['按单位重量价值贪心','直接套 0/1 背包'],0,'可用更高密度的份额替换低密度份额，直到占满或物品用完。'],
+      ['在无权迷宫找步数最少的路。',['首条 DFS 路径','BFS'],1,'按步数扩展，第一次找到终点即为一条最短路。'],
+      ['需要一个最优整件方案且有可靠上界。',['分支限界','一律取密度最高物品'],0,'上界可淘汰不能改进当前可行解的分支。']
+    ],
+    cases:[
+      example('0/1 背包 · 倒序容量','pack1','从容量 4 向 2 更新，容量 4 读旧的 D[2]。',bag),
+      example('完全背包 · 正序容量','complete','从容量 2 向 4 更新，容量 4 可用本轮 D[2]=3。',bag),
+      example('分数背包','fraction','看精确分子、分母与密度选择。'),
+      example('迷宫 · 首条路径','mazefirst','观察当前路径的 Used 如何随撤销变化。'),
+      example('迷宫 · 最短路径','mazeshort','观察待扩展队列与全局已发现标记。'),
+      example('背包分支限界','bound','观察活节点表、向上取整的上界与剪枝。'),
+      example('前缀和','prefix','用一对前缀值求区间和，检查左右端点。'),
+      example('凑额不可达','coinmin','用 K/R 区分已算但不可达与尚未计算。',{coins:[2,4],target:3}),
+      example('全负非空最大子数组','maxlinear','最大答案仍对应一个非空区间。',{values:[-7,-2,-4]}),
+      example('枚举结果截断显示','permutation','5 个互异元素有 120 个排列，保存前 32 条后仍累加总数。',{values:[1,2,3,4,5],dedup:false})
+    ],
+    observe(t,s){
+      const cap=['pack1','complete'].includes(t.operation)?s.cap:t.operation==='coinmin'?s.target:0;
+      const dp=cap||['pack1','complete','coinmin'].includes(t.operation);
+      const cells=s.D.slice(0,cap+1).map((v,i)=>{
+        const key='D['+i+']', rd=s.reads.includes(key), w=s.changed.includes(key);
+        return {key:i,value:!s.K[i]?'尚未计算':!s.R[i]?'不可达':v,note:[rd&&'读',w&&'写'].filter(Boolean).join(' · '),states:[rd&&'read',w&&'write'].filter(Boolean)};
+      });
+      const frames=s.frames.map(f=>({key:f.name,value:f.vars}));
+      const path=/^maze/.test(t.operation);
+      return {rows:[...(dp?[['容量或金额状态',cells],['K · 已计算',s.K.slice(0,cap+1)],['R · 可达',s.R.slice(0,cap+1)]]:[]),
+        ['调用帧',frames]],
+        facts:[['当前变量',s.frames.at(-1)?.vars],['条件',s.condition],['读取值／写入值',[s.access,s.writes]],
+          ['状态更新等计数',s.counters],['恢复 Mask',t.operation==='pack1'?s.Mask.slice(0,cap+1):undefined],
+          ['恢复 Hist',t.operation==='complete'?s.Hist.slice(0,cap+1):undefined],
+          ['已保存解／总数',[s.solutions.length,s.total]],['截断',s.total>s.solutions.length&&t.operation==='permutation'?'已截断显示，仍统计完整总数':undefined],
+          ['已保存的解',s.done&&s.solutions.length?s.solutions:undefined],['最优区间',s.outL>=0?[s.outL,s.outR]:undefined],['分数价值',t.operation==='fraction'?[s.valueNum,s.valueDen]:undefined],
+          ['活结点表',t.operation==='bound'?s.Live.slice(0,s.frames.find(f=>f.name==='RunBound')?.vars?.liveCount??s.Live.length).filter(Boolean):undefined],
+          ['已用格',path?s.Used.slice(0,s.n*s.m):undefined],['有效／答案',s.done?[s.valid,s.answer]:undefined]]};
+    },
+    links:[['同输入比较背包实现',{case:0,view:'compare'}],['分数背包',{case:2}],['迷宫 BFS',{case:4}],['分支限界',{case:5}],['前缀和',{case:6}],
+      ['折半查找','search.html?guide-case=binary'],['归并排序','sort.html?guide-case=merge'],['最小生成树','graph.html?guide-case=mst'],['哈夫曼','tree.html?guide-case=huffman']]
+  };
+})();

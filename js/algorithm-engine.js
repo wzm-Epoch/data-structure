@@ -51,9 +51,44 @@ if(['window','monoqueue'].includes(id))s.window=integer(input.window,1,s.n,'窗�
 if(['prefix','difference'].includes(id)){s.left=integer(input.left,0,s.n-1,'left');s.right=integer(input.right,s.left,s.n-1,'right');if(id==='difference')s.delta=integer(input.delta,-2147483648,2147483647,'delta');}
 if(id==='capacity'){if(a.some(x=>x<0))throw Error('容量判定要求非负元素');s.parts=integer(input.parts,1,10,'段数');}}
 return {s,args};}
-function generate({operation,input,trace=true}){const c=catalog[operation],p=prepare(operation,input),initial=R.copy(p.s);let t;if(p.empty){const a={...p.s,line:null,event:'initial',explanation:'尚未执行',frames:[],tree:[],reads:[],changed:[],counters:{calls:0,conditions:0,updates:0,nodes:0,prunes:0,comparisons:0,preComparisons:0,enqueues:0}};const b=R.copy(a);Object.assign(b,{done:true,complete:true,answer:0,event:'done',explanation:'空网格无有效解'});t={steps:trace?[a,b]:[b],result:b};}else t=R.run(p.s,c.entry,p.args,trace);return {...t,operation,input:R.copy(input),initial,args:p.args,code:R.source,entry:c.entry};}
-const helpers=`#define __USE_MINGW_ANSI_STDIO 1\n#include <stdint.h>\n#include <stdio.h>\nint64_t ${scalarNames.join(',')};\nint64_t ${arrayNames.map(x=>x+'[512]').join(',')};\nint64_t calls,conditions,updates,nodes,prunes,comparisons,preComparisons,enqueues,traceDepth,maxDepth;\nint64_t Sol[32][32],SolLen[32],saved;\nint64_t Div(int64_t a,int64_t b){return a/b;}\nint64_t Min(int64_t a,int64_t b){return a<b?a:b;}\nint64_t Max(int64_t a,int64_t b){return a>b?a:b;}\nint64_t Abs(int64_t a){return a<0?-a:a;}\nint64_t Cmp(int64_t a,int64_t b){comparisons++;if(preparing)preComparisons++;return a<b?-1:a>b?1:0;}\nint64_t Get(int64_t i){return D[i];}\nint64_t Set(int64_t i,int64_t v){D[i]=v;K[i]=1;R[i]=1;updates++;return 0;}\nint64_t Unreach(int64_t i){D[i]=0;K[i]=1;R[i]=0;return 0;}\nint64_t Save(int64_t len){total++;if(saved<32){SolLen[saved]=len;for(int i=0;i<len;i++)Sol[saved][i]=P[i];saved++;}return 0;}\nint64_t Undo(int64_t i){P[i]=-1;return 0;}\nint64_t Node(void){nodes++;return 0;}\nint64_t Prune(void){prunes++;return 0;}\nint64_t Enqueue(void){enqueues++;return 0;}\nint64_t Test(int64_t v){conditions++;return v;}\nint64_t Write(int64_t *p,int64_t v){*p=v;updates++;return v;}\nint64_t Ret(int64_t v){traceDepth--;return v;}\n`;
-function cSource(){const protos=Object.values(R.functions).map(f=>`int64_t ${f.name}(${f.params?f.params.split(',').map(p=>'int64_t '+p).join(','):'void'});`).join('\n');const body=R.source.map(l=>{if(/^int64_t .*\{$/.test(l))return l+'\n    calls++; traceDepth++; if(traceDepth>maxDepth)maxDepth=traceDepth;';if(/^\s*(if|while) \(/.test(l))return l.replace(/^(\s*(?:if|while)) \((.*)\) \{$/,'$1 (Test($2)) {');if(/^\s*return /.test(l))return l.replace(/return (.*);/,'return Ret($1);');return l.replace(/^(\s*)(\w+\[.*?\]) = (.*);$/,'$1Write(&$2,$3);');}).join('\n');return '/* 原创固定语句模型；调用前须满足页面输入契约。计数插桩不改变算法选择。 */\n'+helpers+protos+'\n'+body;}
-function cProgram(t){const s=t.initial;let init=scalarNames.map(k=>`${k}=${s[k]};`).join('');for(const k of arrayNames)init+=s[k].map((v,i)=>`${k}[${i}]=${v??0};`).join('');const keys=['calls','conditions','updates','nodes','prunes','comparisons','preComparisons','enqueues','maxDepth'];return cSource()+`\nint main(void){${init}int64_t answer=${s.valid?t.entry+'('+t.args.join(',')+')':'0'};printf("%lld %lld %lld %lld %lld %lld %lld\\n",(long long)answer,(long long)valid,(long long)total,(long long)outL,(long long)outR,(long long)valueNum,(long long)valueDen);printf("${keys.map(()=>'%lld').join(' ')}\\n",${keys.map(k=>'(long long)'+k).join(',')});`+['P','X','B','D','K','R','Prev','Mask','Hist'].map(k=>`for(int i=0;i<${s[k].length};i++)printf("%lld ",(long long)${k}[i]);printf("\\n");`).join('')+'printf("%lld\\n",(long long)saved);for(int i=0;i<saved;i++){printf("%lld ",(long long)SolLen[i]);for(int j=0;j<SolLen[i];j++)printf("%lld ",(long long)Sol[i][j]);printf("\\n");}return 0;}';}
-return {catalog,prepare,generate,cSource,cProgram,scalarNames,arrayNames};
+const dpFields = {D:'DP.value', K:'DP.known', R:'DP.reachable'};
+function cReference(name) {
+  return dpFields[name] ?? name;
+}
+function cLine(line) {
+  return line.replace(/\b(?:D|K|R)(?=\[)/g, cReference);
+}
+const code = R.source.map(cLine);
+
+function generate({operation,input,trace=true}){const c=catalog[operation],p=prepare(operation,input),initial=R.copy(p.s);let t;if(p.empty){const a={...p.s,line:null,event:'initial',explanation:'尚未执行',frames:[],tree:[],reads:[],changed:[],counters:{calls:0,conditions:0,updates:0,nodes:0,prunes:0,comparisons:0,preComparisons:0,enqueues:0}};const b=R.copy(a);Object.assign(b,{done:true,complete:true,answer:0,event:'done',explanation:'空网格无有效解'});t={steps:trace?[a,b]:[b],result:b};}else t=R.run(p.s,c.entry,p.args,trace);return {...t,operation,input:R.copy(input),initial,args:p.args,code,entry:c.entry};}
+const helpers=`#define __USE_MINGW_ANSI_STDIO 1\n#include <stdint.h>\n#include <stdio.h>\nint64_t ${scalarNames.join(',')};\n#define MAXSTATE 512
+
+typedef struct {
+    int64_t value[MAXSTATE];
+    int64_t known[MAXSTATE];     // 是否已计算
+    int64_t reachable[MAXSTATE]; // 已计算项是否可达
+} DPTable;
+
+DPTable DP;                    // 图解 D/K/R 分别对应 value/known/reachable
+int64_t ${arrayNames.filter(name => !(name in dpFields)).map(name => name + '[MAXSTATE]').join(', ')};
+int64_t calls,conditions,updates,nodes,prunes,comparisons,preComparisons,enqueues,traceDepth,maxDepth;\nint64_t Sol[32][32],SolLen[32],saved;\nint64_t Div(int64_t a,int64_t b){return a/b;}\nint64_t Min(int64_t a,int64_t b){return a<b?a:b;}\nint64_t Max(int64_t a,int64_t b){return a>b?a:b;}\nint64_t Abs(int64_t a){return a<0?-a:a;}\nint64_t Cmp(int64_t a,int64_t b){comparisons++;if(preparing)preComparisons++;return a<b?-1:a>b?1:0;}\nint64_t Get(int64_t i) {
+    return DP.value[i];         // 调用方已确认该项已计算且可达
+}
+int64_t Set(int64_t i, int64_t v) {
+    DP.value[i] = v;
+    DP.known[i] = 1;
+    DP.reachable[i] = 1;
+    updates++;
+    return 0;
+}
+int64_t Unreach(int64_t i) {
+    DP.value[i] = 0;
+    DP.known[i] = 1;
+    DP.reachable[i] = 0;
+    return 0;
+}
+int64_t Save(int64_t len){total++;if(saved<32){SolLen[saved]=len;for(int i=0;i<len;i++)Sol[saved][i]=P[i];saved++;}return 0;}\nint64_t Undo(int64_t i){P[i]=-1;return 0;}\nint64_t Node(void){nodes++;return 0;}\nint64_t Prune(void){prunes++;return 0;}\nint64_t Enqueue(void){enqueues++;return 0;}\nint64_t Test(int64_t v){conditions++;return v;}\nint64_t Write(int64_t *p,int64_t v){*p=v;updates++;return v;}\nint64_t Ret(int64_t v){traceDepth--;return v;}\n`;
+function cSource(){const protos=Object.values(R.functions).map(f=>`int64_t ${f.name}(${f.params?f.params.split(',').map(p=>'int64_t '+p.trim()).join(', '):'void'});`).join('\n');const body=R.source.map(l=>{if(/^int64_t .*\{$/.test(l))return l+'\n    calls++; traceDepth++; if(traceDepth>maxDepth)maxDepth=traceDepth;';if(/^\s*(if|while) \(/.test(l))return l.replace(/^(\s*(?:if|while)) \((.*)\) \{$/,'$1 (Test($2)) {');if(/^\s*return /.test(l))return l.replace(/return (.*);/,'return Ret($1);');return l.replace(/^(\s*)(\w+\[.*?\]) = (.*);$/,'$1Write(&$2,$3);');}).map(cLine).join('\n');return '/* 原创固定语句模型；调用前须满足页面输入契约。计数插桩不改变算法选择。 */\n'+helpers+protos+'\n'+body;}
+function cProgram(t){const s=t.initial;let init=scalarNames.map(k=>`${k}=${s[k]};`).join('');for(const k of arrayNames)init+=s[k].map((v,i)=>`${cReference(k)}[${i}]=${v??0};`).join('');const keys=['calls','conditions','updates','nodes','prunes','comparisons','preComparisons','enqueues','maxDepth'];return cSource()+`\nint main(void){${init}int64_t answer=${s.valid?t.entry+'('+t.args.join(',')+')':'0'};printf("%lld %lld %lld %lld %lld %lld %lld\\n",(long long)answer,(long long)valid,(long long)total,(long long)outL,(long long)outR,(long long)valueNum,(long long)valueDen);printf("${keys.map(()=>'%lld').join(' ')}\\n",${keys.map(k=>'(long long)'+k).join(',')});`+['P','X','B','D','K','R','Prev','Mask','Hist'].map(k=>`for(int i=0;i<${s[k].length};i++)printf("%lld ",(long long)${cReference(k)}[i]);printf("\\n");`).join('')+'printf("%lld\\n",(long long)saved);for(int i=0;i<saved;i++){printf("%lld ",(long long)SolLen[i]);for(int j=0;j<SolLen[i];j++)printf("%lld ",(long long)Sol[i][j]);printf("\\n");}return 0;}';}
+return {catalog,prepare,generate,declaration:helpers,cSource,cProgram,scalarNames,arrayNames};
 });

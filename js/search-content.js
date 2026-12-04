@@ -43,3 +43,65 @@ const presets=[
 const quizzes=[
 ['数组下标3对应逻辑位置？',['3','4','0'],1,'逻辑位置=下标+1。'],['静态查找失败返回？',['−1','NULL','0'],2,'本章接口固定失败0。'],['普通折半遇重复值保证？',['首个','某个匹配位置','最后一个'],1,'边界要求使用专门入口。'],['闭区间中A[mid]<key更新？',['low=mid','low=mid+1','high=mid−1'],1,'mid及左侧都不可能命中。'],['半开lower_bound中A[mid]≥key更新？',['high=mid','high=mid−1','low=mid+1'],0,'保留mid作为候选边界。'],['空数组闭区间high？',['0','无符号最大值','−1'],2,'采用有符号下标避免无符号减一。'],['本实现哨兵额外空间？',['O(1)','O(n)','O(log n)'],1,'复制n项并增加一格工作数组。'],['只验证块最大值递增足够吗？',['足够','不够','取决于目标是否存在'],1,'还要max(前块)≤min(后块)。'],['BST两孩子复制后继后释放？',['目标节点','后继节点','根'],1,'本实现目标身份保留。'],['有序插入普通BST最坏查找？',['O(1)','O(log n)','O(n)'],2,'树会退化成链。'],['AVL叶子高度？',['0','1','−1'],1,'空0、叶1。'],['AVL平衡因子？',['左高−右高','右高−左高','左右高度之和'],0,'符号决定旋转方向。'],['LR需怎样旋转？',['先右后左','只右','先左子树左旋，再根右旋'],2,'先转成LL，再右旋。'],['AVL删除修复是否只需第一处？',['一定','不一定','从不旋转'],1,'树高可能继续降低而使祖先失衡。'],['红黑NIL颜色？',['红','黑','额外黑第三色'],1,'额外黑仅为修复解释。'],['红黑删除x=NIL如何获得父？',['读取关键字','本实现另传xp','不需要父'],1,'共享空叶不承担唯一父字段。'],['红节点的孩子必须？',['红','黑','任意'],1,'不得连续红节点。'],['本章BH(NIL)？',['0','1','2'],1,'本实现计入终点NIL。'],['5阶B树非根最少键数？',['1','2','3'],1,'ceil(5/2)−1=2。'],['5阶B树最多关键字数？',['4','5','9'],0,'m阶最多m−1键。'],['奇数阶删除为何先下溢后合并？',['为了动画','避免合并两个最小节点时超容量','可以忽略根'],1,'容量上下界必须同时满足。'],['B+所有数据关键字在哪？',['只在内部','只在叶子','只在根'],1,'内部仅导航副本。'],['本实现等于B+分隔键走哪侧？',['左侧','右侧','随机'],1,'分隔键代表右子树最小值。'],['B+叶分裂父键来自？',['复制右叶最小值，叶保留','删除右叶最小值并提升','随机选择'],0,'与B树提升并移除不同。'],['范围查询定位起点后？',['重新遍历整树','沿叶链','排序所有节点'],1,'沿next跨叶扫描。'],['散列遇DELETED查找？',['立即失败','继续探测','删除后续键'],1,'墓碑保留查找路径。'],['先见墓碑后遇相同键插入？',['立即复用墓碑','返回已存在','插入两份'],1,'必须先检查重复。'],['二次探测失败必然表满？',['是','否','只要M是素数就是'],1,'平方余数覆盖有限。'],['双重散列步长需满足？',['等于0','与M互素','大于M'],1,'保证探测周期遍历全表。'],['没有失败查询样本时失败ASL？',['0','不适用','等于成功ASL'],1,'分母概率质量为0，不能当作0。'],['默认样本[1,1,3]的键1概率？',['1/2','2/3','1/3'],1,'列表项等概率，重复代表更高权重。'],['散列期望O(1)是否无条件？',['是','否','只与动画速度有关'],1,'取决于分布、负载和冲突策略；最坏可线性。']
 ];return {conventions,concepts,pitfalls,presets,quizzes};});
+
+if (typeof window !== 'undefined') (() => {
+  const example=(name,operation,observe,opts={})=>({name,observe,id:name==='折半 · 命中'?'binary':undefined,
+    options:{operation,values:[2,4,6,8,10,12,14,16],key:14,m:3,M:7,blockSize:3,indexBinary:false,a:3,b:12,failAt:0,sequence:[],...opts},
+    fields:[['values','关键字数组（JSON）'],['key','目标关键字'],...(opts.sequence?[['sequence','增删查序列（JSON）']]:[])],
+    cost:(t,s)=>'返回 '+s.result+' · 关键字比较 '+s.comparisons+' 次，节点进入 '+s.visits+' 次，槽探测 '+s.probes+
+      ' 次，单旋 '+s.rotations+' 次。'+(t.operation==='binary'?' 有序数组折半最坏 O(log n)。':t.operation==='sequential'?' 顺序查找最坏 O(n)。':'')});
+  const preset=(name,observe)=>{
+    const o=SearchContent.presets.find(([label])=>label===name)[1];
+    return example(name,o.operation,observe,o);
+  };
+  SearchContent.guide={
+    title:'查找 · 一次比较排除多少候选',
+    sections:[
+      ['按书号查一本，还是查一段','书号有序时，可以找 14 号，也可以找一段编号。若书号经常增删，需要同时考虑维护顺序和查找的代价。',
+       [['当前书号',[2,4,6,8,10,12,14,16]]]],
+      ['用组织结构保留可利用的信息','无序数组只能逐项查值；有序数组可排除半区。平衡树沿有序分支走，散列表按散列映射与探测规则找槽。按值查找返回位置或节点，顺序表按下标访问则已经给出位置。',
+       [['是否能排除更多候选',['数组顺序 → 半区','树分隔键 → 子树','散列规则 → 探测路径']]]],
+      ['从中点排除不可能的半区','折半依赖单调次序。闭区间 A[mid]<key 时，把 low 改为 mid+1；A[mid]>key 时，把 high 改为 mid−1。AVL 等树额外维护高度或平衡性质，散列的探测代价依赖分布、负载和冲突策略。'],
+      ['让顺序与折半查同一目标','比较同一有序表中查 14 的比较次数，观察 low、high、mid 与排除段。重复键的首末位置需要专门的边界算法。'],
+      ['按查询和维护条件选结构','ASL 按有限样本列表项等概率，成功与失败分别除以各自组的概率质量。没有某组样本时，该组平均值不适用。']
+    ],
+    prediction:[['A[mid] 小于 key，且区间闭合。下一次从哪里开始？',['mid','mid+1','表头'],1,'从最左候选到 mid 都不可能等于 key。']],
+    transfer:[
+      ['静态有序数组，按值点查。',['折半','逐项顺序查'],0,'有序性支持每轮排除半区。'],
+      ['有序集合持续增删，还需要前驱和后继。',['平衡搜索树','只用散列表'],0,'树结构保留次序，平衡约束控制路径长度。'],
+      ['要从外部索引连续扫描一段关键字。',['B+ 树叶链','无序散列表'],0,'先定位起点，再沿有序叶链向后扫描。'],
+      ['只做精确匹配且负载与分布可控。',['散列表','顺序扫描数组'],0,'良好的冲突控制可使探测次数很小。']
+    ],
+    cases:[
+      example('折半 · 命中','binary','看 key=14 时逐步缩小闭区间。'),
+      example('顺序 · 同输入同目标','sequential','比较每一项，不能凭一次比较排除其余候选。'),
+      example('折半 · 未命中','binary','观察 low>high 后返回 0。',{key:13}),
+      preset('重复边界','找第一项等于 2 的逻辑位置，区别于普通折半。'),
+      {...example('折半 · 拒绝无序输入','binary','无序输入会报错，上一条轨迹保留；可把数组改为升序后再应用。',{values:[8,2,6]}),rejected:true},
+      preset('空表','初始闭区间右端为 −1。'),
+      preset('分块块内无序','检查块与块之间的完整值域，再看块内扫描。'),
+      preset('AVL LL','右旋前后核对根和身份，中序键不变。'),
+      preset('红黑删除修复','追踪 NIL 的黑色语义与修复所用父节点。'),
+      preset('B树根分裂','满根接入新键后提升中间分隔键。'),
+      preset('B+跨叶范围','内部分隔等值右行，定位后沿叶链扫描。'),
+      preset('删除后继续查找','删除 7 后，查 14 时越过墓碑。')
+    ],
+    observe(t,s){
+      const vars=s.frames.at(-1)?.vars;
+      const halfOpen=['firstEqual','lastEqual','firstGE','firstGT'].includes(t.operation);
+      const bounded=Number.isInteger(vars?.low)&&Number.isInteger(vars?.high);
+      const row=s.kind==='array'?['关键字数组'+(bounded?(halfOpen?' · 半开区间':' · 闭区间'):''),s.A.slice(0,s.n).map((value,i)=>{
+        const r=s.reads.includes('A['+i+']');
+        const excluded=bounded&&(i<vars.low||i>vars.high||halfOpen&&i===vars.high);
+        return {key:i,value,note:[vars?.mid===i&&'mid',vars?.low===i&&'low',vars?.high===i&&'high',excluded&&'区间外',r&&'读'].filter(Boolean).join(' · '),states:[excluded&&'unused',r&&'read'].filter(Boolean)};
+      })]:['节点与链接',Object.values(s.nodes).filter(n=>!s.freed.includes(n.id)).map(n=>({key:n.id,value:['btree','bplus'].includes(s.kind)?n.keys.slice(0,n.count):n.key,
+        note:['btree','bplus'].includes(s.kind)?'子指针 '+n.child.slice(0,n.count+1).join(', ')+' · next '+n.next:'左 '+n.left+' · 右 '+n.right+' · 高度 '+n.height+(s.kind==='rb'?' · '+(n.color?'红':'黑'):'')}))];
+      const hash=['linear','quadratic','double'].includes(s.kind);
+      return {rows:[hash?['散列槽',s.states.slice(0,s.M).map((v,i)=>({key:i,value:v===1?s.table[i]:v===2?'墓碑':'空',note:s.slot===i?'当前探测':''}))]:row],
+        facts:[['目标',s.key],['当前帧变量',vars],['判断',s.condition],['比较',s.comparison],['读／写',[s.reads,s.changed]],
+          ['比较／进入节点／探测',[s.comparisons,s.visits,s.probes]],['输出',s.out.slice(0,s.oc)],
+          ['根／单旋／分裂',[s.root,s.rotations,s.splits]],['步骤访问槽',hash?s.probePath:undefined],['返回',s.result]]};
+    },
+    links:[['同输入比较及 ASL',{case:0,view:'compare',group:'array'}],['分块索引',{case:6}],['AVL 旋转',{case:7}],['红黑修复',{case:8}],['B 树分裂',{case:9}],['B+ 叶链',{case:10}],['探测跳过墓碑',{case:11}]]
+  };
+})();

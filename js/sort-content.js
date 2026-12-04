@@ -58,3 +58,59 @@ const quiz=raw.map((r,i)=>({id:i,question:r[0],choices:i%2?[r[2],r[1]]:[r[1],r[2
 const presets=[['身份重复','3A,1B,3C,2D'],['空数组',''],['单元素','7A'],['双元素','2A,1B'],['已有序/快速退化','1A,2B,3C,4D,5E,6F'],['逆序','6,5,4,3,2,1'],['近乎有序','1,2,4,3,5,6'],['全部相等','3A,3B,3C,3D,3E'],['大量重复','2,1,2,3,1,2,2,1,3'],['正负和零','-5,0,3,-1,0,2'],['int32两端/值域拒绝','-2147483648A,2147483647B,0C,-2147483648D'],['希尔不稳定','1A,0B,0C,0D'],['选择/堆不稳定','2A,2B,1C'],['快速不稳定','2A,2B'],['三路不稳定','3A,1B,3C,2D'],['奇数非二次幂','7,1,6,2,5,3,4'],['两个有序段','1A,3B,5C,2D,3E,9F'],['外部不等长段','1A,4B | 2C | 0D,3E,5F'],['置换冻结','9,8,7,6,5,4,3,2,1']];
 g.SortContent={algorithms,concepts,pitfalls,quiz,presets};if(typeof module==='object')module.exports=g.SortContent;
 })(globalThis);
+
+if (typeof window !== 'undefined') (() => {
+  const example=(name,operation,observe,opts={})=>({name,observe,id:name==='递归归并'?'merge':undefined,
+    options:{operation,values:SortContent.presets.find(([name])=>name==='选择/堆不稳定')[1],dir:1,gaps:'',split:1,buckets:4,memory:8,block:2,ways:3,failAt:0,...opts},
+    fields:[['values','记录（例 2A,2B,1C，外部归并用 | 分段）'],['dir','方向（1 升序，−1 降序）'],
+      ...(['runs','two','multi','loser','replacement'].includes(operation)?[['memory','内存记录数 M'],['block','块大小 B'],['ways','归并路数 k']]:[])],
+    cost:(t,s)=>'比较 '+s.comparisons+' · 主写 '+s.mainWrites+' · 辅助写 '+s.auxWrites+' · 交换 '+s.swaps+'。'+
+      (s.ok&&t.validation.intact?' 有序：'+(t.validation.sorted?'是':'否')+'，记录完整：是，本次等值保序：'+(t.validation.stable?'是':'否')+'。':'')+
+      (t.lesson.group==='外部'?' 模拟块读／写 '+s.diskReads+'／'+s.diskWrites+'。':'')});
+  SortContent.guide={
+    title:'排序 · 有序、完整，还要保持同分次序',
+    sections:[
+      ['同分的两条记录谁在前','A 和 B 成绩都是 2，A 先登记。C 成绩为 1。要求升序且同分保留登记顺序，最终三条记录应怎样排列？',
+       [['登记记录',['2A','2B','1C']]]],
+      ['用 key 排序，用 id 辨认记录','每条记录保存关键字、独立身份和原次序。先验关键字有序，再验记录没有丢失或重复，最后逐组检查等值身份顺序。一次交换包含两次主数组写入。',
+       [['原登记顺序',['key=2 · id=A · order=0','key=2 · id=B · order=1','key=1 · id=C · order=2']]]],
+      ['比较、主写、辅助写分别计','在输入和排序方向一致时，分别观察关键字比较、主写、辅助写和交换。选型还受辅助空间、值域、规模、磁盘块与内存预算影响；归并缓冲至少要满足 M≥(k+1)B。'],
+      ['追踪两条同键记录','分别执行直接插入和简单选择。两次排序都关注 A 与 B 的相对顺序，也检查最终记录是否完整。'],
+      ['结合约束选排序方案','近乎有序时可试直接插入；稳定归并需要辅助记录空间。计数排序依赖较小值域；数据超出内存时分段生成有序段并块式归并。一个样例的操作计数只能回答这个输入。']
+    ],
+    prediction:[['简单选择第一轮交换 2A 与 1C。两个 2 的身份现在怎样排序？',['A 后跟 B','B 后跟 A'],1,'即使比较相等时不主动交换两个 2，跨过它们的交换也可能改变原顺序。']],
+    transfer:[
+      ['成绩同分必须保留报名顺序，允许辅助数组。',['稳定归并','简单选择'],0,'归并遇等值先取左段，选择排序可能跨过同键记录。'],
+      ['小规模名单通常仅有少量逆序。',['直接插入','固定先拆块写外存'],0,'插入搬移量与实际逆序相关。'],
+      ['整数键的值域很小，允许按值计数。',['计数排序','依赖关键字交换'],0,'可按值域直接计数，再用位置累计作为输出依据。'],
+      ['数据无法全部放入内存。',['外部归并','在同一主数组上操作'],0,'分段形成有序段，并按内存缓冲预算安排归并路数。']
+    ],
+    cases:[
+      example('直接插入 · 保留同分次序','insertion','找到比较相等时停止搬移的条件，最终 1C,2A,2B。'),
+      example('简单选择 · 稳定性反例','selection','第一轮交换后 1C,2B,2A，本次等值次序改变。'),
+      example('降序中的稳定性','insertion','改用降序，核对同键 2A、2B 的相对顺序。',{values:'1C,2A,2B',dir:-1}),
+      example('空数组','insertion','边界不访问记录。',{values:''}),
+      example('递归归并','merge','相等先取左段；分别记录辅助写与主写。',{values:'2A,1C,2B'}),
+      example('外部归并段 · 败者树','loser','观察候选表、各段当前位置和模拟块读写。',{values:'1A,4B | 2C | 0D,3E,5F'}),
+      example('置换选择 · 冻结','replacement','新记录较小，冻结到下一归并段。',{values:'9,8,7,6,5,4,3,2,1'}),
+      {...example('外部归并 · 缓冲不足','loser','M 小于 (k+1)B 时拒绝；把 M 改为 8 后再应用。',{values:'1A,4B | 2C | 0D,3E,5F',memory:7}),rejected:true}
+    ],
+    observe(t,s) {
+      const row=(key,records)=>[key,records.map((r,i)=>{
+        const slot=key+'['+i+']',rds=s.reads.includes(slot),w=s.changed.includes(slot);
+        return {key:i,value:r?.id!=null?r.key+' · '+r.id:'空',note:[r?.id!=null&&('原序 '+r.order),rds&&'读',w&&'写'].filter(Boolean).join(' · '),
+          states:[rds&&'read',w&&'write'].filter(Boolean)};
+      })];
+      const runs=['runs','two','multi','loser','replacement'].includes(t.operation);
+      return {rows:[row('A',s.A.slice(0,s.n)),...(runs?[...s.R.slice(0,s.nr).map((run,i)=>row('R['+i+']',run.slice(0,s.Lens[i]))),
+          ...s.S.slice(0,s.nr).flatMap((run,i)=>s.NextLens[i]?[row('S['+i+']',run.slice(0,s.NextLens[i]))]:[]),
+          row('H',s.H.slice(0,t.operation==='replacement'?s.poolSize:s.ways))]:[])],
+        facts:[['当前帧',s.frames.at(-1)?.vars],['最近比较',s.comparison],['条件',s.condition],['读／写',[s.reads,s.changed]],
+          ['比较／主写／辅助写／交换',[s.comparisons,s.mainWrites,s.auxWrites,s.swaps]],
+          ['有序／完整／同键保序',s.done&&s.ok?[t.validation.sorted,t.validation.intact,t.validation.stable]:undefined],
+          ['归并段长度／位置',runs?[s.Lens.slice(0,s.nr),s.Pos.slice(0,s.nr)]:undefined],
+          ['胜者缓存／败者',t.operation==='loser'?[s.W.slice(0,s.ways),s.Loser.slice(0,s.ways)]:undefined],['冻结标记',t.operation==='replacement'?s.Flag.slice(0,s.poolSize):undefined],['模拟块读／写',runs?[s.diskReads,s.diskWrites]:undefined]]};
+    },
+    links:[['同输入比较直接插入与简单选择',{case:0,view:'compare',group:'insertion,selection'}],['比较插入、希尔等',{case:0,view:'compare',group:'insertion,shell'}],['归并辅助写',{case:4}],['外部归并',{case:5}],['置换选择',{case:6}],['缓冲边界',{case:7}]]
+  };
+})();

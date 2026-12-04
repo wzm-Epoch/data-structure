@@ -1,0 +1,72 @@
+.concept-guide {
+  --guide-ink: #143d34;
+  --guide-green: #17624f;
+  --guide-line: #d1e2db;
+  --guide-soft: #f1f8f4;
+  min-width: 0;
+  color: var(--guide-ink);
+  border: 1px solid var(--guide-line);
+  border-radius: 18px;
+  background: #fff;
+}
+.concept-guide [hidden], .cg-reference [hidden] { display: none !important; }
+.concept-guide .cg-header, .concept-guide .cg-part, .concept-guide .cg-nav { padding: 1rem clamp(.85rem, 3vw, 2rem); }
+.concept-guide .cg-header {
+  display: flex; align-items: center; justify-content: space-between;
+  flex-wrap: wrap; gap: .5rem 1rem; background: var(--guide-soft); border-radius: 18px 18px 0 0;
+}
+.concept-guide h2, .concept-guide h3, .concept-guide h4 { color: var(--guide-ink); margin: 0 0 .5rem; }
+.concept-guide p { margin: .4rem 0 .8rem; line-height: 1.65; overflow-wrap: anywhere; }
+.concept-guide .cg-header p { margin: 0; }
+.concept-guide .cg-toc, .concept-guide .cg-choices, .concept-guide .cg-controls {
+  display: flex; gap: .5rem; flex-wrap: wrap;
+}
+.concept-guide .cg-toc { border-block-end: 1px solid var(--guide-line); padding: .85rem clamp(.85rem, 3vw, 2rem); }
+.concept-guide button, .concept-guide .cg-follow a {
+  min-height: 44px; padding: .55rem .85rem; border: 1px solid var(--guide-line); border-radius: 9px;
+  background: #fff; color: var(--guide-green); font: inherit; font-weight: 650; text-align: start; overflow-wrap: anywhere;
+}
+.concept-guide button:not(:disabled) { cursor: pointer; }
+.concept-guide button:disabled { opacity: .54; }
+.concept-guide button[aria-current], .concept-guide button[aria-pressed=true],
+.concept-guide #cg-next:not(:disabled) { border-color: var(--guide-green); background: var(--guide-green); color: #fff; }
+.concept-guide :focus-visible, .cg-reference summary:focus-visible { outline: 3px solid #227a60; outline-offset: 3px; }
+.concept-guide .cg-reading { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 22rem),1fr)); gap: .75rem 1.5rem; }
+.concept-guide .cg-visual, .concept-guide .cg-result {
+  min-width: 0; margin-block: .65rem; border: 1px solid var(--guide-line); border-radius: 12px;
+  padding: .75rem; background: var(--guide-soft);
+}
+.concept-guide .cg-visual { overflow: auto; }
+.concept-guide .cg-row + .cg-row { margin-top: .65rem; }
+.concept-guide .cg-strip { display: flex; gap: .35rem; align-items: stretch; margin-top: .35rem; width: max-content; }
+.concept-guide .cg-cell {
+  display: grid; align-content: center; gap: .2rem; min-width: 55px; text-align: center;
+  padding: .4rem .55rem; border: 1px solid var(--guide-line); border-radius: 6px; background: #fff;
+}
+.concept-guide .cg-cell small { font-size: .76rem; }
+.concept-guide .cg-cell span { font-weight: 650; }
+.concept-guide .cg-cell.cg-read { border: 2px solid #21668b; background: #e5f4fc; }
+.concept-guide .cg-cell.cg-write { border: 2px solid #945b1a; background: #fff0d7; }
+.concept-guide .cg-cell.cg-unused { border-style: dashed; color: #475951; }
+.concept-guide .cg-facts, .concept-guide .cg-fields {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%, 10rem),1fr)); gap: .55rem; margin-block: .65rem;
+}
+.concept-guide .cg-facts div { min-width: 0; border-top: 1px solid var(--guide-line); padding-top: .35rem; }
+.concept-guide .cg-facts dd { margin: .2rem 0 0; font: .87rem/1.5 ui-monospace, monospace; overflow-wrap: anywhere; }
+.concept-guide label { display: grid; gap: .25rem; min-width: 0; }
+.concept-guide input:not([type=checkbox]), .concept-guide textarea, .concept-guide select {
+  min-width: 0; width: 100%; max-width: 100%; min-height: 44px; padding: .5rem; color: inherit;
+  background: #fff; border: 1px solid #849f92; border-radius: 7px; font: inherit;
+}
+.concept-guide .cg-case { max-width: 30rem; }
+.concept-guide .cg-error { color: #a13022; }
+.concept-guide .cg-step { font-weight: 700; }
+.concept-guide .cg-inputs { color: #42584d; }
+.concept-guide .cg-controls { margin-block: .65rem; }
+.concept-guide .cg-nav { display: flex; flex-wrap: wrap; gap: .6rem; border-top: 1px solid var(--guide-line); background: transparent; }
+.concept-guide h4 { margin-top: 1rem; }
+.cg-reference { border: 1px solid #d1e2db; border-radius: 12px; margin-top: 1rem; padding: .85rem; }
+.cg-reference > summary { cursor: pointer; font-weight: 650; }
+@media (prefers-reduced-motion: reduce) {
+  .concept-guide *, .concept-guide *::before, .concept-guide *::after { animation: none !important; transition: none !important; }
+}

@@ -72,6 +72,26 @@
     if (!Number.isInteger(number) || number < -2147483648 || number > 2147483647) throw new Error(`${name}必须是 32 位整数。`);
     return number;
   }
+  function installTrace(next) {
+    const lesson = Lab.catalog[operation];
+    trace = next; index = 0; selectedNode = 'H';
+    $('input-error').hidden = true; $('input-dirty').hidden = true;
+    $('lesson-category').textContent = lesson.experiment ? 'POINTER ORDER EXPERIMENT' : { single: 'SINGLY LINKED LIST', double: 'DOUBLY LINKED LIST', circular: 'CIRCULAR LINKED LIST' }[kind];
+    $('lesson-title').textContent = lesson.title; $('lesson-focus').textContent = lesson.focus; $('takeaway').textContent = lesson.focus;
+    $('complexity').textContent = lesson.complexity; $('source-name').textContent = lesson.fn;
+    $('definition-code').textContent = Lab.declaration(kind);
+    $('preconditions').textContent = /Build$/.test(lesson.mode) ? 'L 指向已经创建的空头节点，a 指向有效输入数组，n 为输入个数。失败时已建的部分保留，不自动回滚。'
+      : lesson.experiment ? '此实验假定 p 是有效前驱、s 已分配。故意演示错误语句顺序，检测到自环后停止。'
+      : `L 指向有效头节点，链表初始结构合法、节点可读写。${lesson.mode === 'delete' ? 'e 指向有效输出变量。' : ''}${kind === 'circular' ? '循环链表尾节点 next 为 L。' : '链尾 next 为 NULL。'}`;
+    $('graph-type').textContent = `${Lab.kinds[kind]} · 头节点 H 不计入有效元素`;
+    $('timeline').max = trace.steps.length - 1;
+    const criticalLines = new Set(trace.steps.filter(s => s.critical).map(s => s.line));
+    $('code-lines').innerHTML = lesson.source.map((line, n) => `<div id="code-line-${n + 1}" class="code-line ${criticalLines.has(n + 1) ? 'critical-line' : ''}"><span class="line-number">${n + 1}</span><code>${highlight(line)}</code></div>`).join('');
+    $('history-list').innerHTML = trace.steps.map((s, n) => `<button type="button" class="history-step" data-step="${n}"><span>${String(n).padStart(2, '0')}</span>${escape(s.action)}<small>${s.line ? '第 ' + s.line + ' 行' : '初始'}</small></button>`).join('');
+    $('history-count').textContent = `共 ${trace.steps.length - 1} 步`;
+    $('download-code').disabled = !!lesson.experiment;
+    render();
+  }
   function generate() {
     pause(); hidePrediction(); clearStop();
     try {
@@ -79,23 +99,7 @@
       const next = Lab.generate({ operation, values: window.SequenceLab.parseInput($('array-input').value),
         position: lesson.position ? integerInput('position-input', '位置 i') : 1,
         value: lesson.value ? integerInput('value-input', '元素值 e') : 0, failAt: $('allocation-field').hidden ? 0 : Number($('fail-input').value) });
-      trace = next; index = 0; selectedNode = 'H';
-      $('input-error').hidden = true; $('input-dirty').hidden = true;
-      $('lesson-category').textContent = lesson.experiment ? 'POINTER ORDER EXPERIMENT' : { single: 'SINGLY LINKED LIST', double: 'DOUBLY LINKED LIST', circular: 'CIRCULAR LINKED LIST' }[kind];
-      $('lesson-title').textContent = lesson.title; $('lesson-focus').textContent = lesson.focus; $('takeaway').textContent = lesson.focus;
-      $('complexity').textContent = lesson.complexity; $('source-name').textContent = lesson.fn;
-      $('definition-code').textContent = Lab.declaration(kind);
-      $('preconditions').textContent = /Build$/.test(lesson.mode) ? 'L 指向已经创建的空头节点，a 指向有效输入数组，n 为输入个数。失败时已建的部分保留，不自动回滚。'
-        : lesson.experiment ? '此实验假定 p 是有效前驱、s 已分配。故意演示错误语句顺序，检测到自环后停止。'
-        : `L 指向有效头节点，链表初始结构合法、节点可读写。${lesson.mode === 'delete' ? 'e 指向有效输出变量。' : ''}${kind === 'circular' ? '循环链表尾节点 next 为 L。' : '链尾 next 为 NULL。'}`;
-      $('graph-type').textContent = `${Lab.kinds[kind]} · 头节点 H 不计入有效元素`;
-      $('timeline').max = trace.steps.length - 1;
-      const criticalLines = new Set(trace.steps.filter(s => s.critical).map(s => s.line));
-      $('code-lines').innerHTML = lesson.source.map((line, n) => `<div id="code-line-${n + 1}" class="code-line ${criticalLines.has(n + 1) ? 'critical-line' : ''}"><span class="line-number">${n + 1}</span><code>${highlight(line)}</code></div>`).join('');
-      $('history-list').innerHTML = trace.steps.map((s, n) => `<button type="button" class="history-step" data-step="${n}"><span>${String(n).padStart(2, '0')}</span>${escape(s.action)}<small>${s.line ? '第 ' + s.line + ' 行' : '初始'}</small></button>`).join('');
-      $('history-count').textContent = `共 ${trace.steps.length - 1} 步`;
-      $('download-code').disabled = !!lesson.experiment;
-      render();
+      installTrace(next);
     } catch (error) {
       $('input-error').textContent = error.message; $('input-error').hidden = false;
       if (trace && trace.lesson.key !== operation) { operation = trace.lesson.key; kind = trace.lesson.kind; makeOperationButtons(); syncForm(); }
@@ -195,7 +199,7 @@
     $('timeline').value = index; $('step-counter').textContent = `${index} / ${trace.steps.length - 1}`;
     const links = trace.steps.slice(0, index + 1).reduce((n, step) => n + step.changed.filter(c => c.field === 'next' || c.field === 'prior').length, 0);
     $('write-counter').textContent = `链接改写 ${links} 次`;
-    $('result-details').innerHTML = `<div class="result-sequence">${s.done ? '最终逻辑序列' : '当前 L 可达序列'}：${info.values.length ? info.values.map(escape).join(' → ') : '空'}${info.cycle ? ' ↺（异常环）' : ''}</div><div class="result-stats"><span>指针前进 ${s.walks} 次</span><span>申请尝试 ${s.allocated} 次</span><span>释放 ${s.freed} 个</span></div>${s.output.length ? `<p>Visit 输出：${s.output.map(escape).join(' → ')}</p>` : ''}<p>${s.done ? `返回记录：${escape(display(s.returnValue))}${'*e' in s.vars ? `；输出 *e = ${escape(s.vars['*e'] === null ? '未写入' : s.vars['*e'])}` : ''}` : '逐步执行后，这里会同步显示结果与输出。'}</p>`;
+    $('result-details').innerHTML = `<div class="result-sequence">${s.done ? '最终逻辑序列' : '当前 L 可达序列'}：${info.values.length ? info.values.map(escape).join(' → ') : '空'}${info.cycle ? ' ↺（异常环）' : ''}</div><div class="result-stats"><span>指针前进 ${s.walks} 次</span><span>申请尝试 ${s.allocated} 次</span><span>释放 ${s.freed} 个</span></div>${s.output.length ? `<p>Visit 输出：${s.output.map(escape).join(' → ')}</p>` : ''}<p>${s.done ? `返回记录：${escape(s.returnValue === true ? 'OK' : s.returnValue === false ? 'ERROR' : display(s.returnValue))}${'*e' in s.vars ? `；输出 *e = ${escape(s.vars['*e'] === null ? '未写入' : s.vars['*e'])}` : ''}` : '逐步执行后，这里会同步显示结果与输出。'}</p>`;
     $('reuse-result').disabled = !s.done || !!trace.lesson.experiment || info.cycle !== null || info.dangling !== null || info.unknown;
     document.querySelectorAll('.history-step').forEach(el => { const active = Number(el.dataset.step) === index; el.classList.toggle('active', active); if (active) el.setAttribute('aria-current', 'step'); else el.removeAttribute('aria-current'); });
     if (s.done) { pause(); if (s.result && !trace.lesson.experiment && !completed.has(trace.lesson.key)) { completed.add(trace.lesson.key); persist(); makeOperationButtons(); } }
@@ -300,4 +304,32 @@
   $('compare-list').innerHTML = Content.comparisons.map(([title, definition, use, status]) => `<article class="panel comparison-card"><span class="comparison-status ${status.includes('概念') ? 'concept-only' : ''}">${escape(status)}</span><h3>${escape(title)}</h3><p>${escape(definition)}</p><p>${escape(use)}</p></article>`).join('');
   $('pitfall-list').innerHTML = Content.pitfalls.map(([title, description], n) => `<article class="panel concept-card"><span class="card-number">${String(n + 1).padStart(2, '0')}</span><h3>${escape(title)}</h3><p>${escape(description)}</p></article>`).join('');
   persist(); renderQuizzes(); makeOperationButtons(); syncForm(); showView('demo'); generate();
+
+  ConceptGuide.mount(Content.guide, Lab, {
+    fields:['array-input','position-input','value-input','fail-input'],
+    load(o) {
+      operation=o.operation;
+      kind=Lab.catalog[operation].kind;
+      $('array-input').value=o.values.join(', ');
+      $('position-input').value=o.position;
+      $('value-input').value=o.value;
+      $('fail-input').value=o.failAt;
+      makeOperationButtons();
+      syncForm();
+      generate();
+    },
+    save() {
+      const key = operation, structure = kind, previous = trace, position = index, node = selectedNode;
+      return () => {
+        operation = key;
+        kind = structure;
+        makeOperationButtons();
+        syncForm();
+        installTrace(previous);
+        selectedNode = node;
+        goTo(position);
+      };
+    },
+    restore() { $('input-dirty').hidden = false; }
+  });
 })();

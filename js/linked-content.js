@@ -34,7 +34,7 @@
       ['逆置时，为什么先执行 q = p->next？', ['保存尚未处理部分的入口', '把 q 的数据改为 0', '让链表变成循环链表', '自动释放 p'], 0, '翻转 p.next 后，无法再通过原来的 p.next 找到原后继，必须先保存。'],
       ['双链表在 p 与 q 之间插入 s，除了更新 next，还要维护什么？', ['所有数据元素按大小排序', 's.prior 和 q.prior（q 存在时）', '数组容量', '每个节点的编号连续'], 1, '双链表要同时维护两个方向：s.prior=p，存在 q 时 q.prior=s。'],
       ['本页链表按位置插入的最坏时间复杂度是？', ['O(1)，因为永远不用定位', 'O(log n)', 'O(n)，因为需要寻找前驱', 'O(n²)'], 2, '找到有效前驱后的链接修改是 O(1)，但按位置从头寻找前驱最坏需要 O(n)。'],
-      ['本例尾插建表第 3 次 malloc 失败，之前接入的两个节点会怎样？', ['自动全部释放', '全部变为 NULL', '仍保留在 L 管理的部分链表中', '被操作系统自动排好序'], 2, '本例失败分支返回 false，但不会回滚已接入的节点。调用方负责继续使用或释放这部分链表。']
+      ['本例尾插建表第 3 次 malloc 失败，之前接入的两个节点会怎样？', ['自动全部释放', '全部变为 NULL', '仍保留在 L 管理的部分链表中', '被操作系统自动排好序'], 2, '本例失败分支返回 ERROR，但不会回滚已接入的节点。调用方负责继续使用或释放这部分链表。']
     ],
     pitfalls: [
       ['把 p->next=s 写在前面', '会覆盖原后继入口，后续 s->next=p->next 等价于 s->next=s。进入“错序实验”可观察自环。'],
@@ -44,5 +44,57 @@
       ['头节点也算一个有效元素', 'H 仅用于统一边界处理，本页位置 1 指首元节点，H 是位置 0。'],
       ['认为图上相邻节点就在相邻地址', '节点图为了可读性排布，不表示内存连续。请用节点身份和箭头判断连接。']
     ]
+  };
+})();
+
+if (typeof window !== 'undefined') (() => {
+  const scores = [86,92,78,95];
+  const example = (name,operation,observe,opts={}) => {
+    const lesson = LinkedLab.catalog[operation];
+    return {name,observe,options:{operation,values:scores,position:2,value:90,failAt:0,...opts},
+      fields:[['values','数据节点或待建序列（JSON）'],
+        ...(lesson.position ? [['position','逻辑位置 i']] : []), ...(lesson.value ? [['value','元素 e']] : []),
+        ...(/insert/i.test(lesson.mode) && !lesson.experiment || /Build$/.test(lesson.mode) ? [['failAt','模拟申请失败序号（0 表示成功）']] : [])],
+      cost:(_t,s) => s.action + ' · 前驱等走链 ' + s.walks + ' 次，字段写入 ' + s.writes +
+        ' 次，申请尝试 ' + s.allocated + ' 次，释放 ' + s.freed + ' 次。'};
+  };
+  LinkedContent.guide = {
+    title:'链表 · 定位之后怎样改链',
+    sections:[
+      ['在名单中接入记录','名单依登记顺序维护。已有小明的节点，现将新同学的 90 分插在小明之后。要保住余下名单，接入之前需要记住哪条链接？',
+       [['已有名单',['小明 86','小红 92','小李 78','小王 95']]]],
+      ['看清头节点和链接','H 是头节点，N1 是首元。身份可以指向某个节点，即使成绩相等；排列用于阅读，节点可分别分配。非循环链以 NULL 结束，循环单链的尾部回到 H。双链还记录 prior。',
+       [['带头单链',['H → N1','N1（86）→ N2','N2（92）→ NULL']],['非循环双链',['H.next → N1','N1.prior → H']],['循环单链',['尾节点.next → H']]]],
+      ['先定位前驱，再保护后继','仅给第 k 个位置时，按位定位最坏 O(n)。已持有有效前驱时，单链表的局部插删改链为 O(1)。局部指针变更只改变量，字段变更才改变链接。'],
+      ['验证接链先后顺序','从相同名单切换正确插入与错序，观察原后继是否仍可从 H 到达。错序反例从前驱已定位且新节点已分配开始。'],
+      ['按定位条件选择结构','比较是否需要按位直达、是否已经握有节点，以及额外链接开销。']
+    ],
+    prediction:[['p.next 原来是 N2。先写 p.next = s，再写 s.next = p.next 会怎样？',['接回 N2','s 指向自己'],1,'第二句读取的是改写后的 p.next，其值已经是 s。']],
+    transfer:[['频繁按给定下标读成绩。',['顺序表','带头单链表'],0,'顺序表有数组下标直达，链表要沿链接查找。'],['已经有前驱，经常在其后增删。',['顺序表','带头单链表'],1,'已定位时改链成本固定。']],
+    cases:[
+      example('单链表按位插入','insert','观察 p 定位、S.next 接原后继、p.next 接 S。'),
+      example('插入错序反例','badInsert','观察 p.next 被先覆盖，随后 S.next 变成 S。'),
+      example('删除唯一节点','delete','先保存输出、断链，再释放。释放后的身份保留为观察符号。',{values:[86],position:1}),
+      example('双链表插入','dInsert','逐次观察 next、prior 的改写。'),
+      example('循环单链表尾插','cInsert','观察新尾节点指向 H。',{position:5}),
+      example('空表首插','insert','前驱是 H，原后继为 NULL。',{values:[],position:1}),
+      example('尾插','insert','前驱是末数据节点。',{position:5}),
+      example('位置越界','insert','无法定位所需前驱，原链保留。',{position:6}),
+      example('申请失败','insert','p 定位后，malloc 返回 NULL。',{failAt:1}),
+      example('尾插建表中途申请失败','tailBuild','从空头开始，已创建部分能保留。',{failAt:3}),
+      example('原地逆置','reverse','每次先记住原后继，再调转当前链接。'),
+      example('非空表首插','insert','前驱是 H，原首元改为新节点的后继。',{position:1})
+    ],
+    observe(t,s) {
+      return {rows:[['节点与实际链接',Object.values(s.nodes).map(n => {
+        const r=s.read.includes(n.id), w=s.changed.filter(c=>c.id===n.id);
+        const target=v=>v===null?'NULL':v;
+        return {key:n.id,value:n.freed?'已释放':n.id==='H'?'头节点':n.data ?? '未初始化',
+          note:[!n.freed && ('next → '+target(n.next)),!n.freed && 'prior' in n && ('prior → '+target(n.prior)),
+            r&&'读',w.length&&('写 '+w.map(c=>c.field).join('/'))].filter(Boolean).join(' · '),
+          states:[r&&'read',w.length&&'write',n.freed&&'unused'].filter(Boolean)};
+      })]],facts:[['指针',s.pointers],['变量',s.vars],['条件',s.condition],['读／写',[s.read,s.changed]],['走链／字段写',[s.walks,s.writes]],['访问输出',s.output],['函数返回',s.done?s.action:null]]};
+    },
+    links:[['删除唯一节点',{case:2}],['双链改写',{case:3}],['尾插建表失败',{case:9}],['链表逆置',{case:10}],['顺序表导读','sequence.html#view-concept'],['栈与队列导读','stack-queue.html#view-concept']]
   };
 })();

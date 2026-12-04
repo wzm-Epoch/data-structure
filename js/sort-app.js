@@ -15,7 +15,7 @@ function critical(s){let e=eventOf(s),b=$('breakpoint').value;return b==='critic
 $('play').onclick=()=>{if(timer){stop();return;}if($('predict').checked){if(index<trace.steps.length-1)prediction();return;}if(index>=trace.steps.length-1)return;$('play').textContent='暂停';timer=setInterval(()=>{if(index>=trace.steps.length-1){stop();return;}if(critical(trace.steps[index+1])&&pausedAt!==index){pausedAt=index;$('pause-message').textContent='已在关键步骤前暂停；再次播放执行此步。';stop();return;}$('pause-message').textContent='';next(true);},Number($('speed').value));};
 $('next').onclick=()=>{stop();next();};$('previous').onclick=()=>jump(index-1);$('reset').onclick=()=>jump(0);$('timeline').oninput=()=>jump(Number($('timeline').value));$('speed').onchange=stop;$('predict').onchange=stop;$('generate').onclick=generate;$('log').onclick=e=>{let b=e.target.closest('[data-step]');if(b)jump(Number(b.dataset.step));};$('records').onclick=e=>{let b=e.target.closest('[data-record]');if(b){selected=b.dataset.record;draw();}};$('display').onchange=draw;
 $('continue').onclick=()=>{stop();if(!trace.result.ok){$('error').textContent='申请失败轨迹不能续接';return;}let s=trace.result;carry=(['runs','replacement'].includes(trace.operation)?s.R.slice(0,s.nr).flatMap((a,i)=>a.slice(0,s.Lens[i])):s.A).map((r,i)=>({...r,order:i}));$('values').value=carry.map(r=>r.key+r.id).join(',');if(['runs','replacement'].includes(trace.operation)){carry=null;$('values').value=s.R.slice(0,s.nr).map((a,i)=>a.slice(0,s.Lens[i]).map(r=>r.key+r.id).join(',')).join(' | ');$('operation').value='two';$('memory').value=Math.max(Number($('memory').value),3*Number($('block').value));}$('error').textContent='已保留身份作为新实验输入，原次序以本次输入重置；点击生成。';$('dirty').hidden=false;};
-$('download').onclick=()=>{let source='/* 原创固定算法片段，无main。设置A/n/dir及相关参数后调用Run'+trace.operation+'()；不是任意C逐步调试器。 */\n'+E.cSource(trace.operation),url=URL.createObjectURL(new Blob([source],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='sort-'+trace.operation+'.c';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
+$('download').onclick=()=>{let source='/* 原创固定算法片段，无main。设置 L.data、L.length、dir 及相关参数后调用Run'+trace.operation+'()；不是任意C逐步调试器。 */\n'+E.cSource(trace.operation),url=URL.createObjectURL(new Blob([source],{type:'text/plain;charset=utf-8'})),a=document.createElement('a');a.href=url;a.download='sort-'+trace.operation+'.c';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 let group='';for(let l of Object.values(E.catalog)){if(l.group!==group){group=l.group;let opt=document.createElement('optgroup');opt.label=group;$('operation').append(opt);}let opt=document.createElement('option');opt.value=l.id;opt.textContent=l.title;$('operation').lastChild.append(opt);} $('preset').innerHTML='<option value="">选择示例</option>'+C.presets.map(([name],i)=>`<option value="${i}">${esc(name)}</option>`).join('');
 function dirty(){stop();$('dirty').hidden=false;}
 for(let id of ['operation','direction','values','gaps','split','buckets','memory','block','ways','fail-at'])$(id).addEventListener('input',()=>{if(id==='values')carry=null;dirty();});
@@ -31,4 +31,21 @@ $('quiz-list').onclick=e=>{let b=e.target.closest('[data-question]');if(!b)retur
 document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>view(b.dataset.view));document.addEventListener('keydown',e=>{if(viewName!=='demo'||e.target.closest('input,select,textarea,a'))return;if(e.key==='ArrowRight'){e.preventDefault();next();}if(e.key==='ArrowLeft'){e.preventDefault();jump(index-1);}if(e.code==='Space'){e.preventDefault();$('play').click();}});save();quizzes();view('demo');generate();
 // Read-only audit surface for browser verification; user values are never executable expressions.
 window.SortLab={get trace(){return trace;},get index(){return index;},get comparisons(){return comparisons;}};
+
+ConceptGuide.mount(C.guide,E,{
+  fields:['operation','values','direction','gaps','split','buckets','memory','block','ways','fail-at','compare-group'],
+  load(o){
+    carry=null;
+    for(const [id,value] of Object.entries({operation:o.operation,values:o.values,direction:o.dir,gaps:o.gaps,split:o.split,
+      buckets:o.buckets,memory:o.memory,block:o.block,ways:o.ways,'fail-at':o.failAt})) $(id).value=value;
+    dirty();
+    generate();
+  },
+  save(){
+    const previous=trace,position=index,savedCarry=carry,savedOpened=opened,savedComparisons=comparisons;
+    return ()=>{carry=savedCarry;opened=savedOpened;comparisons=savedComparisons;load(previous,position);};
+  },
+  restore(){dirty();},
+  compare(group){if(group)$('compare-group').value=group;}
+});
 })();

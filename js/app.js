@@ -53,28 +53,31 @@
     if (!Number.isInteger(value) || value < -2147483648 || value > 2147483647) throw new Error(`${label} 必须在 32 位整数范围内。`);
     return value;
   }
+  function installTrace(nextTrace) {
+    trace = nextTrace; index = 0; stoppedBefore = null;
+    $('pause-message').textContent = '';
+    SiteShell.windowLog($('log'), trace.steps, index, goTo);
+    $('input-error').hidden = true; $('input-dirty').hidden = true;
+    $('source-name').textContent = { insert: 'ListInsert', delete: 'ListDelete', access: 'GetElem' }[operation];
+    $('definition-code').textContent = Lab.declaration(trace.capacity);
+    $('code-lines').innerHTML = trace.source.map((line, n) => `<div class="code-line" id="code-line-${n + 1}"><span class="line-number">${n + 1}</span><code>${highlighted(line)}</code></div>`).join('');
+    $('timeline').max = trace.steps.length - 1;
+    $('memory-stage').style.setProperty('--capacity', trace.capacity);
+    $('memory-stage').style.minWidth = `${Math.max(360, trace.capacity * 48)}px`;
+    $('takeaway').textContent = {
+      insert: '为什么从后向前移动？先保护后面的元素，才能腾出位置。第 i 个位置对应下标 i − 1。',
+      delete: '删除完成后，逻辑长度减一；尾部旧值可能还在，但已经不属于顺序表。',
+      access: '按位查找直接读取 data[i − 1]，不需要遍历；它和“查找某个值”是不同操作。'
+    }[operation];
+    render();
+  }
   function generate() {
     pause(); hidePrediction();
     try {
       const nextTrace = Lab.generate({ operation, values: Lab.parseInput($('array-input').value),
         position: readInteger('position-input', '位置 i'), value: operation === 'insert' ? readInteger('value-input', '插入值 e') : 0,
         capacity: Number($('capacity-input').value) });
-      trace = nextTrace; index = 0; stoppedBefore = null;
-      $('pause-message').textContent = '';
-      SiteShell.windowLog($('log'), trace.steps, index, goTo);
-      $('input-error').hidden = true; $('input-dirty').hidden = true;
-      $('source-name').textContent = { insert: 'ListInsert', delete: 'ListDelete', access: 'GetElem' }[operation];
-      $('definition-code').textContent = Lab.declaration(trace.capacity);
-      $('code-lines').innerHTML = trace.source.map((line, n) => `<div class="code-line" id="code-line-${n + 1}"><span class="line-number">${n + 1}</span><code>${highlighted(line)}</code></div>`).join('');
-      $('timeline').max = trace.steps.length - 1;
-      $('memory-stage').style.setProperty('--capacity', trace.capacity);
-      $('memory-stage').style.minWidth = `${Math.max(360, trace.capacity * 48)}px`;
-      $('takeaway').textContent = {
-        insert: '为什么从后向前移动？先保护后面的元素，才能腾出位置。第 i 个位置对应下标 i − 1。',
-        delete: '删除完成后，逻辑长度减一；尾部旧值可能还在，但已经不属于顺序表。',
-        access: '按位查找直接读取 data[i − 1]，不需要遍历；它和“查找某个值”是不同操作。'
-      }[operation];
-      render();
+      installTrace(nextTrace);
     } catch (error) {
       $('input-error').textContent = error.message; $('input-error').hidden = false;
       if (trace && trace.operation !== operation) {
@@ -122,7 +125,7 @@
       { key: 'capacity', label: 'MAXSIZE', value: trace.capacity, before: trace.capacity },
       ...Object.entries(s.vars).map(([key, value]) => ({ key, label: key === 'e' && trace.operation !== 'insert' ? '*e' : key, value, before: prev.vars[key] }))];
     if (s.condition !== null) vars.push({ key: 'condition', label: '条件结果', value: String(s.condition), before: String(prev.condition) });
-    if (s.done) vars.push({ key: 'result', label: 'return', value: String(s.result), before: '' });
+    if (s.done) vars.push({ key: 'result', label: 'return', value: s.result ? 'OK' : 'ERROR', before: '' });
     $('variables').innerHTML = vars.map(v => `<div class="variable ${v.value !== v.before && index > 0 ? 'changed' : ''}"><span>${escape(v.label)}</span><strong class="${v.value === null ? 'null-value' : ''}">${v.value === null ? (v.key === 'j' ? (index === 0 ? '尚未声明' : '未初始化') : '尚未赋值') : escape(v.value)}</strong></div>`).join('');
     $('step-phase').textContent = s.phase;
     $('step-line').textContent = s.line ? `第 ${s.line} 行 · 执行后` : '初始状态 · 尚未执行';
@@ -275,6 +278,31 @@
   ];
   $('roadmap-list').innerHTML = roadmap.map(([title, description, available], n) => `<article class="panel roadmap-card ${available ? 'available' : ''}"><span class="roadmap-order">${String(n + 1).padStart(2, '0')}</span><div><h3>${escape(title)}</h3><p>${escape(description)}</p></div><span class="roadmap-status">${available ? '当前可学' : '规划中'}</span></article>`).join('');
   renderQuizzes(); saveProgress(); syncOperation(); generate();
+  const guideEngine = {
+    generate(o) { return Lab.generate({...o, position:o.position + (o.operation === 'access' ? 1 : 0)}); }
+  };
+  ConceptGuide.mount(SequenceGuide, guideEngine, {
+    fields: ['array-input','position-input','value-input','capacity-input'],
+    load(o) {
+      operation = o.operation;
+      $('array-input').value = o.values.join(', ');
+      $('position-input').value = o.position + (operation === 'access' ? 1 : 0);
+      $('value-input').value = o.value;
+      $('capacity-input').value = o.capacity;
+      syncOperation();
+      generate();
+    },
+    save() {
+      const key = operation, previous = trace, position = index;
+      return () => {
+        operation = key;
+        syncOperation();
+        installTrace(previous);
+        goTo(position);
+      };
+    },
+    restore() { $('input-dirty').hidden = false; }
+  });
   // Keep only the selected tab in the keyboard tab sequence.
   tabButtons.forEach(button => { button.tabIndex = button.dataset.view === 'demo' ? 0 : -1; });
 })();

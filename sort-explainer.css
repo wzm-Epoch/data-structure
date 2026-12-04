@@ -1,0 +1,51 @@
+.sort-explainer #dirty { margin: 0 0 12px; padding: 8px 12px; color: #67461f; background: #f8ebd4; }
+.sort-options { border-color: var(--line); margin: 8px 0 14px; padding: 9px 14px; background: #fffdf7; }
+.sort-options summary { padding: 3px 0; color: #3f5e50; }
+.sort-options[open] summary { margin-bottom: 10px; }
+.sort-options .sort-advanced { margin: 0 0 10px; box-shadow: none; }
+.sort-stage-toolbar {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: 6px 12px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.sort-stage-toolbar #algorithm-info { flex: 1 1 180px; margin: 0; }
+.sort-stage-toolbar label { display: flex; align-items: center; gap: 6px; color: #455e53; font-size: 12px; }
+.sort-stage-toolbar select { max-width: 100%; min-height: 36px; color: #254438; background: #fffefa; }
+.sort-diagram .records { min-height: 76px; padding: 8px 2px; }
+.sort-diagram .record { border-color: #bfcfc2; background: #fffefa; }
+.sort-diagram .record small span { display: inline-block; }
+.sort-diagram .record.read, .sort-column.is-read rect { stroke: #28765a; border-color: #28765a; }
+.sort-diagram .record.changed, .sort-column.is-write rect { background: #f7e2d0; fill: #dfaa80; }
+.sort-diagram .record.changed:not(.read) { border-color: #ac6d4e; }
+.sort-diagram .record.ordered { box-shadow: inset 0 -4px #b2cfbb; }
+.sort-diagram .record.selected { outline: 2px solid #546ca0; outline-offset: -2px; }
+.sort-diagram .record.unstable { border-bottom: 3px solid #a54d3b; }
+.sort-diagram .bars {
+  flex: 1 0 auto;
+  width: 100%;
+  max-height: 214px;
+  height: auto;
+  color: #354c41;
+}
+.sort-diagram .bars text { fill: currentColor; }
+.sort-zero-axis { stroke: #879b8a; }
+.sort-column rect { fill: #a1b4a1; stroke: #637f69; stroke-width: 1.5; }
+.sort-column.is-write:not(.is-read) rect { stroke: #a46143; }
+.sort-column.is-read rect { stroke-width: 3; }
+.sort-column .zero-mark { stroke: #637f69; stroke-width: 3; }
+.sort-column.is-write .zero-mark { stroke: #ac6d4e; stroke-width: 6; }
+.sort-column .zero-read { stroke: #28765a; stroke-width: 2; stroke-dasharray: 4 2; }
+.sort-legend { display: flex; gap: 4px 12px; flex-wrap: wrap; color: #475c50; font-size: 11px; }
+.sort-legend span:not([hidden]) { display: inline-flex; align-items: center; gap: 5px; }
+.sort-legend i { width: 10px; height: 10px; border: 1px solid; border-radius: 2px; }
+.sort-legend .sort-read { border-color: #28765a; border-width: 2px; background: #fffefa; }
+.sort-legend .sort-write { border-color: #ac6d4e; background: #f7e2d0; }
+.sort-stage .sort-step p:empty, .sort-stage #heap-note:empty { display: none; }
+.sort-explainer .source-panel .sort-fn-sep { background: #223a3d; border-color: #365255; color: #c0dbcb; }
+@media (max-width: 720px) {
+  .sort-explainer .input-panel #operation { max-width: 100%; }
+  .sort-stage-toolbar #algorithm-info { flex-basis: 100%; }
+}

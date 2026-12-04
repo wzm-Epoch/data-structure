@@ -20,3 +20,30 @@ assert.equal(JSON.stringify(t.steps),saved);assert.equal(JSON.stringify(run({ope
 }
 for(let code=32;code<=126;code++){const text=String.fromCharCode(code);const s=run({operation:'kmpval',text,pattern:text}).result;assert.deepEqual(s.out.slice(0,s.vars.count),[1]);}
 });
+
+test('串：具名 C 签名、返回文案与局部变量快照保持一致', () => {
+  const lessons = Object.values(L.catalog);
+  assert.equal(new Set(lessons.map(lesson => lesson.fn)).size, 16);
+  for (const lesson of lessons) {
+    assert.ok(lesson.source[0].startsWith(lesson.ret + ' ' + lesson.fn + '('));
+  }
+
+  const failed = run({operation:'concat', text:'ab', other:'cd', capacity:3});
+  assert.equal(failed.result.result, 0);
+  assert.equal(failed.result.action, '返回 ERROR');
+  assert.equal(failed.lesson.source[failed.result.line - 1].trim(), 'return ERROR;');
+  assert.equal(L.inspect(failed.result), 'ab');
+
+  const copied = run({operation:'copy', other:'ab'});
+  assert.equal(copied.result.action, '返回 OK');
+  assert.equal(copied.lesson.source[copied.result.line - 1].trim(), 'return OK;');
+  assert.equal(copied.result.vars.j, null);
+  assert.equal(copied.result.vars.a, null);
+
+  const nonempty = run({operation:'empty', text:'a'});
+  assert.equal(nonempty.result.result, 0);
+  assert.equal(nonempty.result.action, '返回 false');
+  const noMatch = run({operation:'kmp', text:'a', pattern:'b'});
+  assert.equal(noMatch.result.result, 0);
+  assert.equal(noMatch.result.action, '返回 0');
+});

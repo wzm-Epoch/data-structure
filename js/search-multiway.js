@@ -1,5 +1,5 @@
 (function(g,f){if(typeof module==='object')module.exports=f(require('./search-runtime'));else f(g.SearchRuntime);})(globalThis,function(R){const F=R.define;
-F('Reserve','int','','Node *p; int i, r',`
+F('Reserve','int','','SearchNode *p; int i, r',`
 rc = 0;
 rp = 0;
 while (rc < reserveNeed) {
@@ -20,13 +20,13 @@ rc = rc+1;
 }
 return 1;
 `);
-F('Take','Node *','','Node *p',`
+F('Take','SearchNode *','','SearchNode *p',`
 p = reserved[rp];
 reserved[rp] = NULL;
 rp = rp+1;
 return p;
 `);
-F('Cleanup','int','','Node *p; int r',`
+F('Cleanup','int','','SearchNode *p; int r',`
 while (rp < rc) {
 p = reserved[rp];
 reserved[rp] = NULL;
@@ -35,7 +35,7 @@ rp = rp+1;
 }
 return 0;
 `);
-F('MultiFind','Node *','Node *p, int key','int i, c',`
+F('MultiFind','SearchNode *','SearchNode *p, KeyType key','int i, c',`
 while (p != NULL) {
 p = Visit(p);
 i = 0;
@@ -53,7 +53,7 @@ p = p->child[i];
 }
 return NULL;
 `);
-F('MultiDecide','Node *','Node *p, int i, int c, int key','',`
+F('MultiDecide','SearchNode *','SearchNode *p, int i, int c, KeyType key','',`
 if (c == 0 && (!plus || p->leaf)) {
 slot = i;
 return p;
@@ -66,14 +66,14 @@ i = i+1;
 }
 return MultiFind(p->child[i],key);
 `);
-F('LeafMin','int','Node *p','',`
+F('LeafMin','KeyType','SearchNode *p','',`
 while (!p->leaf) {
 p = Visit(p);
 p = p->child[0];
 }
 return p->keys[0];
 `);
-F('Refresh','int','Node *p','int i, v',`
+F('Refresh','int','SearchNode *p','int i; KeyType v',`
 if (!plus || p == NULL || p->leaf) {
 return 0;
 }
@@ -85,7 +85,7 @@ i = i+1;
 }
 return 0;
 `);
-F('Split','int','Node *p, int index','Node *q, *s, *t; int mid, i, promoted, r',`
+F('Split','int','SearchNode *p, int index','SearchNode *q, *s, *t; int mid, i, r; KeyType promoted',`
 q = p->child[index];
 s = Take();
 s->leaf = q->leaf;
@@ -140,7 +140,7 @@ r = Refresh(s);
 r = Refresh(p);
 return 1;
 `);
-F('MultiInsertRec','int','Node *p, int key','int i, c, r; Node *q',`
+F('MultiInsertRec','int','SearchNode *p, KeyType key','int i, c, r; SearchNode *q',`
 p = Visit(p);
 i = 0;
 while (i < p->count) {
@@ -153,7 +153,7 @@ i = i+1;
 r = MultiInsertAt(p,i,key);
 return r;
 `);
-F('MultiInsertAt','int','Node *p, int i, int key','int j, r; Node *q',`
+F('MultiInsertAt','int','SearchNode *p, int i, KeyType key','int j, r; SearchNode *q',`
 if (p->leaf) {
 j = p->count;
 while (j > i) {
@@ -173,7 +173,7 @@ r = Refresh(p);
 }
 return 1;
 `);
-F('MultiInsert','int','int key','Node *p, *q; int r',`
+F('MultiInsert','int','KeyType key','SearchNode *p, *q; int r',`
 p = MultiFind(root,key);
 if (p != NULL) {
 status = 2;
@@ -204,13 +204,13 @@ status = 1;
 r = Cleanup();
 return 1;
 `);
-F('MinimumCount','int','Node *p','',`
+F('MinimumCount','int','SearchNode *p','',`
 if (plus && p->leaf) {
 return Div(m,2);
 }
 return Div(m+1,2)-1;
 `);
-F('Repair','int','Node *p, int index','Node *q, *s, *t; int i, j, r, a, b',`
+F('Repair','int','SearchNode *p, int index','SearchNode *q, *s, *t; int i, j, r, a, b',`
 q = p->child[index];
 if (q->count >= MinimumCount(q)) {
 return 0;
@@ -281,7 +281,7 @@ return 1;
 }
 return Merge(p,index);
 `);
-F('Merge','int','Node *p, int index','Node *q, *s, *t; int i, a, r',`
+F('Merge','int','SearchNode *p, int index','SearchNode *q, *s, *t; int i, a, r',`
 if (index > 0) {
 index = index-1;
 }
@@ -325,7 +325,7 @@ r = Refresh(q);
 r = Refresh(p);
 return 1;
 `);
-F('MultiDeleteRec','int','Node *p, int key','int i, c, r, j, v; Node *q',`
+F('MultiDeleteRec','int','SearchNode *p, KeyType key','int i, c, r, j, v; SearchNode *q',`
 p = Visit(p);
 i = 0;
 while (i < p->count) {
@@ -337,7 +337,7 @@ i = i+1;
 }
 return MultiDeleteAt(p,i,1,key);
 `);
-F('MultiDeleteAt','int','Node *p, int i, int c, int key','int j, r, v; Node *q',`
+F('MultiDeleteAt','int','SearchNode *p, int i, int c, KeyType key','int j, r, v; SearchNode *q',`
 if (p->leaf) {
 if (i == p->count || c != 0) {
 return 0;
@@ -372,7 +372,7 @@ j = Refresh(p);
 }
 return r;
 `);
-F('MultiDelete','int','int key','Node *p, *q; int r, j',`
+F('MultiDelete','int','KeyType key','SearchNode *p, *q; int r, j',`
 if (root == NULL) {
 return 0;
 }
@@ -390,7 +390,7 @@ j = Release(p);
 }
 return r;
 `);
-F('LocateLeaf','Node *','Node *p, int a','int i, c',`
+F('LocateLeaf','SearchNode *','SearchNode *p, KeyType a','int i, c',`
 while (p != NULL && !p->leaf) {
 p = Visit(p);
 i = 0;
@@ -405,11 +405,11 @@ p = p->child[i];
 }
 return p;
 `);
-F('Range','int','int a, int b','Node *p',`
+F('Range','int','KeyType a, KeyType b','SearchNode *p',`
 p = LocateLeaf(root,a);
 return RangeFrom(p,a,b);
 `);
-F('RangeFrom','int','Node *p, int a, int b','int i, c',`
+F('RangeFrom','int','SearchNode *p, KeyType a, KeyType b','int i, c',`
 if (p == NULL) {
 return 0;
 }
@@ -432,7 +432,7 @@ p = p->next;
 }
 return oc;
 `);
-F('Scan','int','','Node *p',`
+F('Scan','int','','SearchNode *p',`
 p = root;
 while (p != NULL && !p->leaf) {
 p = Visit(p);

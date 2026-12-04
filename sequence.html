@@ -11,9 +11,12 @@
 <link rel="stylesheet" href="studio.css">
 <script defer src="js/site-shell.js"></script>
 <script defer src="js/engine.js"></script>
+  <link rel="stylesheet" href="concept-guide.css">
+  <script defer src="js/concept-guide.js"></script>
+  <script defer src="js/sequence-guide.js"></script>
   <script defer src="js/app.js"></script>
 <meta name="theme-color" content="#187c68"></head>
-<body>
+<body class="chapter-explainer">
   <aside class="sidebar">
     <a class="brand" href="index.html" aria-label="知序首页"><span class="brand-icon">序</span><span>知序<span class="brand-sub">DATA STRUCTURE LAB</span></span></a>
     <div class="course-label">你的 408 学习实验室</div>
@@ -38,17 +41,19 @@
     <main>
       <section class="page-intro"><div><div class="eyebrow">CHAPTER 01 <span>线性表的顺序表示</span></div><h1>顺序表<span>让代码的每一步，都看得见。</span></h1><p>在连续的存储空间里，观察元素如何被读取、移动和更新。</p></div><div class="lesson-progress"><span id="completed-count">0 / 3</span><small>操作演示已完成</small><div class="progress-track"><div id="completion-fill"></div></div></div></section>
       <div class="tabs" role="tablist" aria-label="学习视图">
+        <button role="tab" id="tab-demo" aria-controls="view-demo" aria-selected="true" class="active" data-view="demo" tabindex="0">逐行演示</button>
         <button role="tab" id="tab-concept" aria-controls="view-concept" aria-selected="false" data-view="concept" tabindex="-1">概念导读</button>
-        <button role="tab" id="tab-demo" aria-controls="view-demo" aria-selected="true" class="active" data-view="demo" tabindex="0">逐行演示 <span class="tab-mark">LAB</span></button>
         <button role="tab" id="tab-quiz" aria-controls="view-quiz" aria-selected="false" data-view="quiz" tabindex="-1">自测练习</button>
         <button role="tab" id="tab-roadmap" aria-controls="view-roadmap" aria-selected="false" data-view="roadmap" tabindex="-1">学习路线</button>
       </div>
 
       <section id="view-demo" class="view" role="tabpanel" aria-labelledby="tab-demo">
-        <div class="demo-heading"><div class="segmented" aria-label="选择操作"><button data-operation="insert" class="selected" aria-pressed="true">插入元素</button><button data-operation="delete" aria-pressed="false">删除元素</button><button data-operation="access" aria-pressed="false">按位查找</button></div><span class="hint-text">原创 C 示例 · 针对预置算法的语义模拟</span></div>
+        <details class="chapter-setup" open>
+<summary>设置算法与输入</summary>
+<div class="demo-heading"><div class="segmented" aria-label="选择操作"><button data-operation="insert" class="selected" aria-pressed="true">插入元素</button><button data-operation="delete" aria-pressed="false">删除元素</button><button data-operation="access" aria-pressed="false">按位查找</button></div><span class="hint-text">原创 C 示例 · 针对预置算法的语义模拟</span></div>
         <form id="input-form" class="input-panel" novalidate>
           <label class="array-input">初始元素 <input id="array-input" value="12, 25, 37, 48, 59" placeholder="用逗号分隔；留空为空表" autocomplete="off"></label>
-          <label>容量 <select id="capacity-input"><option value="6">6</option><option value="8" selected>8</option><option value="12">12</option></select></label>
+          <label>容量 <select id="capacity-input"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option><option selected>8</option><option>9</option><option>10</option><option>11</option><option>12</option></select></label>
           <label>位置 i <input id="position-input" type="number" step="1" value="3"></label>
           <label id="value-field">插入值 e <input id="value-input" type="number" step="1" value="66"></label>
           <button class="primary" type="submit">生成演示 <span aria-hidden="true">↗</span></button>
@@ -64,19 +69,24 @@
           <button id="download" class="secondary">下载当前 C 示例</button>
           <button id="reuse-result" class="secondary" disabled>用结果继续操作</button>
         </div>
-        <div class="lab-grid">
+        </details>
+<div class="lab-grid">
           <section class="code-panel panel"><div class="panel-head"><h2><span class="tiny-icon">{ }</span> 算法代码</h2><span class="file-label">C / <span id="source-name">ListInsert</span></span></div><div class="code-note"><span class="status-dot"></span> 高亮行 = 刚执行完的语句</div><div id="code-lines" class="code-lines" aria-label="算法源代码"></div><details class="definition"><summary>查看结构体与调用前提</summary><pre id="definition-code"></pre><p>调用时 L 指向有效顺序表，0 ≤ length ≤ MAXSIZE；查找与删除的 e 指向有效输出变量。示例省略 main，下面的输入区提供初始数据。</p></details></section>
           <section class="visual-panel panel"><div class="panel-head"><h2><span class="tiny-icon">▦</span> 存储结构</h2><span id="state-badge" class="state-badge">尚未执行</span></div>
             <div class="visual-inner"><div class="visual-title"><div><strong>连续存储，按位访问</strong><p>位置从 1 开始，数组下标从 0 开始。</p></div><span class="memory-label">SqList</span></div>
-              <div class="memory-scroll"><div id="memory-stage" class="memory-stage"><div class="row-label">逻辑位置</div><div id="position-row" class="position-row"></div><svg id="move-arrow" class="move-arrow" height="38" aria-label="本步元素移动方向"></svg><div id="memory-cells" class="memory-cells"></div><div id="index-row" class="index-row"></div><div class="index-caption">数组下标</div></div></div>
-              <div class="legend"><span><i class="legend-logical"></i>表中元素</span><span><i class="legend-read"></i>本步读取</span><span><i class="legend-write"></i>本步写入</span><span><i class="legend-unused"></i>表外空间</span></div>
+              <div class="chapter-diagram"><div class="memory-scroll"><div id="memory-stage" class="memory-stage"><div class="row-label">逻辑位置</div><div id="position-row" class="position-row"></div><svg id="move-arrow" class="move-arrow" height="38" aria-label="本步元素移动方向"></svg><div id="memory-cells" class="memory-cells"></div><div id="index-row" class="index-row"></div><div class="index-caption">数组下标</div></div></div>
+              <div class="legend"><span><i class="legend-logical"></i>表中元素</span><span><i class="legend-read"></i>本步读取</span><span><i class="legend-write"></i>本步写入</span><span><i class="legend-unused"></i>表外空间</span></div></div>
+<section class="chapter-transport playback panel" aria-label="演示控制">
+  <div class="transport"><button id="reset" class="icon-button" title="回到初始状态" aria-label="重置演示">↺</button><button id="previous" class="secondary">← 上一步</button><button id="play" class="play-button">▶ 播放</button><button id="next" class="secondary">下一步 →</button></div>
+  <div class="timeline-row"><span id="step-counter">0 / 0</span><input id="timeline" type="range" min="0" max="1" value="0" aria-label="选择执行步骤"><span id="move-counter">移动 0 次</span></div>
+  <div class="playback-options"><label class="prediction-toggle"><input id="predict-toggle" type="checkbox"> 预测下一步</label><label class="speed-label">速度 <select id="speed"><option value="1800">慢速</option><option value="1000" selected>正常</option><option value="450">快速</option></select></label><label>执行前暂停 <select id="breakpoint"><option value="">无</option><option value="condition">条件判断</option><option value="move">元素移动</option><option value="return">返回</option></select></label></div><span id="pause-message" role="status"></span></section>
+
               <div id="variables" class="variables" aria-label="执行后的变量值"></div>
               <div class="explanation" aria-live="polite"><div class="explanation-top"><span id="step-phase">准备就绪</span><span id="step-line">初始状态</span></div><h3 id="step-action">尚未执行代码</h3><p id="step-explanation"></p><p id="step-detail" class="detail-text"></p></div>
               <div id="prediction" class="prediction" hidden><div class="eyebrow">先想一想</div><h3>下一步，程序会做什么？</h3><div id="prediction-options"></div><p id="prediction-feedback" aria-live="polite"></p><button id="prediction-reveal" class="primary" type="button" hidden>查看这一步 →</button></div>
             </div>
           </section>
         </div>
-        <section class="playback panel" aria-label="演示控制"><div class="playback-top"><div class="transport"><button id="reset" class="icon-button" title="回到初始状态" aria-label="重置演示">↺</button><button id="previous" class="secondary">← 上一步</button><button id="play" class="play-button">▶ 播放</button><button id="next" class="secondary">下一步 →</button></div><div class="playback-options"><label class="prediction-toggle"><input id="predict-toggle" type="checkbox"> 预测下一步</label><label class="speed-label">速度 <select id="speed"><option value="1800">慢速</option><option value="1000" selected>正常</option><option value="450">快速</option></select></label><label>执行前暂停 <select id="breakpoint"><option value="">无</option><option value="condition">条件判断</option><option value="move">元素移动</option><option value="return">返回</option></select></label></div></div><div class="timeline-row"><span id="step-counter">0 / 0</span><input id="timeline" type="range" min="0" max="1" value="0" aria-label="选择执行步骤"><span id="move-counter">移动 0 次</span></div><span id="pause-message" role="status"></span></section>
         <details class="panel prose-panel"><summary>执行记录 · 跳转恢复完整状态</summary><div id="log"></div></details>
         <div class="takeaway"><span>理解这一点</span><p id="takeaway"></p><button id="go-quiz" class="text-button">做道题，检验理解 →</button></div>
       </section>

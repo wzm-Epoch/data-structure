@@ -20,23 +20,23 @@
     const type = double ? 'DNode' : 'Node';
     const fn = (circular ? 'Circular' : double ? 'Double' : 'Link') + (remove ? 'Delete' : 'Insert');
     const rows = [
-      `bool ${fn}(${type} *L, int i, ${remove ? 'int *e' : 'int e'}) {`,
+      `Status ${fn}(${type} *L, int i, ${remove ? 'ElemType *e' : 'ElemType e'}) {`,
       ['p', `    ${type} *p = L;`], ['j', '    int j = 0;'],
-      ['low', '    if (i < 1)'], ['lowFail', '        return false;'],
+      ['low', '    if (i < 1)                       // 位置从 1 开始'], ['lowFail', '        return ERROR;'],
       ['loop', `    while (${circular ? 'p->next != L' : 'p != NULL'} && j < i - 1) {`],
       ['walk', '        p = p->next;'], ['inc', '        ++j;'], '    }',
       ['valid', `    if (${circular ? `j != i - 1${remove ? ' || p->next == L' : ''}` : `p == NULL${remove ? ' || p->next == NULL' : ''}`})`],
-      ['invalid', '        return false;']
+      ['invalid', '        return ERROR;                // 位置越界，结构不变']
     ];
     if (remove) {
-      rows.push(['q', `    ${type} *q = p->next;`], ['save', '    *e = q->data;'], ['bypass', '    p->next = q->next;']);
+      rows.push(['q', `    ${type} *q = p->next;`], ['save', '    *e = q->data;                 // 先保存被删元素'], ['bypass', '    p->next = q->next;            // 前驱绕过 q']);
       if (double) rows.push(['hasNext', '    if (q->next != NULL)'], ['back', '        q->next->prior = p;']);
-      rows.push(['free', '    free(q);'], ['return', '    return true;'], '}');
+      rows.push(['free', '    free(q);                      // 释放后不再读取 q'], ['return', '    return OK;'], '}');
     } else {
-      rows.push(['alloc', `    ${type} *s = malloc(sizeof *s);`], ['allocCheck', '    if (s == NULL)'], ['allocFail', '        return false;'],
-        ['data', '    s->data = e;'], ['snext', '    s->next = p->next;']);
+      rows.push(['alloc', `    ${type} *s = (${type} *)malloc(sizeof *s);`], ['allocCheck', '    if (s == NULL)'], ['allocFail', '        return ERROR;            // 申请失败，原链不变'],
+        ['data', '    s->data = e;'], ['snext', '    s->next = p->next;            // 先接住后继']);
       if (double) rows.push(['sprior', '    s->prior = p;'], ['hasNext', '    if (s->next != NULL)'], ['back', '        s->next->prior = s;']);
-      rows.push(['attach', '    p->next = s;'], ['return', '    return true;'], '}');
+      rows.push(['attach', '    p->next = s;                  // 再让前驱指向新结点'], ['return', '    return OK;'], '}');
     }
     define(key, { title: remove ? '按位删除' : '按位插入', kind, fn, mode: remove ? 'delete' : 'insert', position: true, value: !remove,
       focus: remove ? '先保存后继和输出，再断开链接，最后释放节点。' : '先让新节点接住后继，再让前驱指向新节点。',
@@ -46,13 +46,13 @@
   define('access', { title: '按位查找', kind: 'single', fn: 'GetNode', mode: 'access', position: true,
     focus: '从头节点出发，沿 next 前进 i 次；第 i 个位置不是数组下标。', complexity: '最坏时间 O(n)，额外空间 O(1)。' }, [
     'Node *GetNode(Node *L, int i) {', ['p', '    Node *p = L;'], ['j', '    int j = 0;'],
-    ['low', '    if (i < 1)'], ['lowFail', '        return NULL;'],
+    ['low', '    if (i < 1)                       // 位置从 1 开始'], ['lowFail', '        return NULL;'],
     ['loop', '    while (p != NULL && j < i) {'], ['walk', '        p = p->next;'], ['inc', '        ++j;'], '    }',
-    ['return', '    return p;'], '}'
+    ['return', '    return p;                      // 找不到时为 NULL'], '}'
   ]);
   define('search', { title: '按值查找', kind: 'single', fn: 'Locate', mode: 'search', value: true,
     focus: '逐个比较数据，返回第一个匹配节点的位置；找不到返回 0。', complexity: '最坏时间 O(n)，额外空间 O(1)。' }, [
-    'int Locate(Node *L, int e) {', ['p', '    Node *p = L->next;'], ['j', '    int j = 1;'],
+    'int Locate(Node *L, ElemType e) {', ['p', '    Node *p = L->next;'], ['j', '    int j = 1;'],
     ['loop', '    while (p != NULL && p->data != e) {'], ['walk', '        p = p->next;'], ['inc', '        ++j;'], '    }',
     ['found', '    if (p != NULL)'], ['returnFound', '        return j;'], ['returnMissing', '    return 0;'], '}'
   ]);
@@ -71,13 +71,13 @@
     ['preMove', '        pre = p;'], ['walk', '        p = q;'], '    }', ['attach', '    L->next = pre;'], ['return', '    return;'], '}'
   ]);
   for (const head of [true, false]) {
-    const rows = [`bool ${head ? 'HeadBuild' : 'TailBuild'}(Node *L, const int a[], int n) {`];
+    const rows = [`Status ${head ? 'HeadBuild' : 'TailBuild'}(Node *L, const ElemType a[], int n) {`];
     if (!head) rows.push(['r', '    Node *r = L;']);
-    rows.push(['for', '    for (int k = 0; k < n; ++k) {'], ['alloc', '        Node *s = malloc(sizeof *s);'],
-      ['allocCheck', '        if (s == NULL)'], ['allocFail', '            return false;'], ['data', '        s->data = a[k];'],
+    rows.push(['for', '    for (int k = 0; k < n; ++k) {'], ['alloc', '        Node *s = (Node *)malloc(sizeof *s);'],
+      ['allocCheck', '        if (s == NULL)'], ['allocFail', '            return ERROR;       // 保留已建部分，由调用方处理'], ['data', '        s->data = a[k];'],
       ['snext', `        s->next = ${head ? 'L->next' : 'NULL'};`], ['attach', `        ${head ? 'L' : 'r'}->next = s;`]);
     if (!head) rows.push(['tail', '        r = s;']);
-    rows.push('    }', ['return', '    return true;'], '}');
+    rows.push('    }', ['return', '    return OK;'], '}');
     define(head ? 'headBuild' : 'tailBuild', { title: head ? '头插法建表' : '尾插法建表', kind: 'single', fn: head ? 'HeadBuild' : 'TailBuild', mode: head ? 'headBuild' : 'tailBuild',
       focus: head ? '每次插到头节点之后，最终顺序与输入顺序相反。' : '尾指针 r 记住表尾，每次直接追加，保持输入顺序。',
       complexity: '本实现建表时间 O(n)，新节点占 O(n) 存储；辅助指针占 O(1)。' }, rows);
@@ -140,7 +140,7 @@
       emit(tag, '条件判断', action, explanation, `条件结果为 ${pass ? 'true，进入对应分支或循环体' : 'false，跳过对应分支或退出循环'}。`, { condition: pass, read });
     }
     function finish(tag, returned, success, explanation) {
-      emit(tag, '结束观察', returned === undefined ? '函数返回（void）' : `返回 ${returned === null ? 'NULL' : returned}`, explanation,
+      emit(tag, '结束观察', returned === undefined ? '函数返回（void）' : `返回 ${returned === null ? 'NULL' : returned === true ? 'OK' : returned === false ? 'ERROR' : returned}`, explanation,
         '函数结束后，面板保留最后一次观察记录；函数内的局部变量已离开作用域。',
         { done: true, result: success, returnValue: returned === undefined ? 'void' : returned });
     }
@@ -153,7 +153,7 @@
       emit('alloc', '申请内存', failed ? 'malloc 返回 NULL' : `申请新节点 ${id}`, failed ? `第 ${s.allocated} 次申请按设定失败，s 为 NULL。` : `新节点 ${id} 已分配，数据和链接尚未初始化。`,
         'malloc 只分配内存，不会自动设置 data 或 next。', { critical: true, changed: failed ? [] : [{ id, field: 'allocate' }] });
       condition('allocCheck', '检查 s 是否为 NULL', failed, `s = ${failed ? 'NULL' : id}。`);
-      if (failed) finish('allocFail', false, false, build ? '申请失败，返回 false。已经接入 L 的部分链表保留，由调用方继续管理或释放。' : '申请失败，返回 false；原链表尚未改动。');
+      if (failed) finish('allocFail', false, false, build ? '申请失败，返回 ERROR。已经接入 L 的部分链表保留，由调用方继续管理或释放。' : '申请失败，返回 ERROR；原链表尚未改动。');
       return failed ? null : id;
     }
     function traverseTo(limit) {
@@ -285,7 +285,11 @@
     return { lesson, steps };
   }
   function declaration(kind) {
-    return '#include <stdbool.h>\n#include <stdlib.h>\n' + (kind === 'double' ? 'typedef struct DNode {\n    int data;\n    struct DNode *prior, *next;\n} DNode;' : 'typedef struct Node {\n    int data;\n    struct Node *next;\n} Node;') + '\n/* Traverse 示例需要调用方提供 void Visit(int value); */';
+    return ['#include <stdbool.h>', '#include <stdlib.h>', '', '#define OK 1', '#define ERROR 0', '#define OVERFLOW -2', '', 'typedef int Status;', 'typedef int ElemType;', '',
+      ...(kind === 'double'
+        ? ['typedef struct DNode {', '    ElemType data;', '    struct DNode *prior, *next;', '} DNode;']
+        : ['typedef struct Node {', '    ElemType data;', '    struct Node *next;', '} Node;']),
+      '', '/* Traverse 示例需要调用方提供 void Visit(ElemType value); */'].join('\n');
   }
   return { catalog, kinds, generate, inspect, declaration, copy };
 });

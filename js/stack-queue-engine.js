@@ -8,51 +8,112 @@
   const integer = x => Number.isInteger(x) && x >= -2147483648 && x <= 2147483647;
   const kinds = { arrayStack: '顺序栈', linkedStack: '链栈', circularQueue: '循环队列', linkedQueue: '链式队列' };
   const titles = { init: '初始化', empty: '判空', full: '判满', peek: '读取栈顶 / 队头', add: '入栈 / 入队', remove: '出栈 / 出队' };
+  // 函数名与类型名沿用《数据结构（C 语言版·第 2 版）》的写法，便于与教材对照。
+  const names = {
+    arrayStack:    { type: 'SqStack',   obj: 'S', cap: 'MAXSIZE',  init: 'InitStack',  empty: 'StackEmpty', full: 'StackFull', peek: 'GetTop',  add: 'Push',    remove: 'Pop' },
+    linkedStack:   { type: 'LinkStack', obj: 'S', cap: null,       init: 'InitStack',  empty: 'StackEmpty', full: null,        peek: 'GetTop',  add: 'Push',    remove: 'Pop' },
+    circularQueue: { type: 'SqQueue',   obj: 'Q', cap: 'MAXQSIZE', init: 'InitQueue',  empty: 'QueueEmpty', full: 'QueueFull', peek: 'GetHead', add: 'EnQueue', remove: 'DeQueue' },
+    linkedQueue:   { type: 'LinkQueue', obj: 'Q', cap: null,       init: 'InitQueue',  empty: 'QueueEmpty', full: null,        peek: 'GetHead', add: 'EnQueue', remove: 'DeQueue' }
+  };
   const catalog = {};
   function declaration(kind, capacity = 8) {
-    return '#include <stdbool.h>\n#include <stdlib.h>\n' + (kind === 'arrayStack'
-      ? `#define M ${capacity}\ntypedef struct { int data[M]; int top; } Structure;`
-      : kind === 'circularQueue' ? `#define M ${capacity}\ntypedef struct { int data[M]; int front, rear; } Structure;`
-      : 'typedef struct Node { int data; struct Node *next; } Node;\n' + (kind === 'linkedStack' ? 'typedef struct { Node *top; } Structure;' : 'typedef struct { Node *front, *rear; } Structure;'));
+    const lines = [
+      '#include <stdbool.h>',
+      '#include <stdlib.h>',
+      '',
+      '#define OK 1',
+      '#define ERROR 0',
+      '#define OVERFLOW -2',
+      '',
+      'typedef int Status;',
+      'typedef int ElemType;'
+    ];
+    if (kind === 'arrayStack') lines.push('', `#define MAXSIZE ${capacity}`, '', 'typedef struct {',
+      '    ElemType data[MAXSIZE];  // 有效元素为 data[0..top-1]',
+      '    int top;                 // 元素个数，也是下一次入栈的下标',
+      '} SqStack;');
+    else if (kind === 'circularQueue') lines.push('', `#define MAXQSIZE ${capacity}`, '', 'typedef struct {',
+      '    ElemType data[MAXQSIZE]; // 从 front 起按环状顺序存放',
+      '    int front;               // 队头元素下标',
+      '    int rear;                // 队尾元素的下一个位置',
+      '} SqQueue;');
+    else if (kind === 'linkedStack') lines.push('', 'typedef struct StackNode {',
+      '    ElemType data;',
+      '    struct StackNode *next;',
+      '} StackNode;',
+      '',
+      'typedef struct {',
+      '    StackNode *top;          // 指向头结点 H，实际栈顶为 top->next',
+      '} LinkStack;');
+    else lines.push('', 'typedef struct QNode {',
+      '    ElemType data;',
+      '    struct QNode *next;',
+      '} QNode;',
+      '',
+      'typedef struct {',
+      '    QNode *front;            // 指向头结点 H',
+      '    QNode *rear;             // 指向队尾结点；空队时 rear == front',
+      '} LinkQueue;');
+    return lines.join('\n');
+  }
+  // 每个操作返回“带行标记的 C 行”，标记供轨迹逐句定位；注释只解释本行状态。
+  function rowsFor(kind, op) {
+    const n = names[kind], o = n.obj, T = n.type, at = `${o}->`;
+    if (kind === 'arrayStack') {
+      if (op === 'init') return [`Status ${n.init}(${T} *${o}) {`, ['initTop', `    ${at}top = 0;              // 空栈：没有有效元素`], ['return', '    return OK;'], '}'];
+      if (op === 'empty') return [`bool ${n.empty}(${T} *${o}) {`, ['query', `    return ${at}top == 0;`], '}'];
+      if (op === 'full') return [`bool ${n.full}(${T} *${o}) {`, ['query', `    return ${at}top == MAXSIZE;`], '}'];
+      if (op === 'peek') return [`Status ${n.peek}(${T} *${o}, ElemType *e) {`, ['check', `    if (${at}top == 0)`], ['fail', '        return ERROR;'],
+        ['save', `    *e = ${at}data[${at}top - 1];   // 只读，top 不变`], ['return', '    return OK;'], '}'];
+      if (op === 'add') return [`Status ${n.add}(${T} *${o}, ElemType e) {`, ['check', `    if (${at}top == MAXSIZE)`], ['fail', '        return ERROR;'],
+        ['data', `    ${at}data[${at}top] = e;        // 写入当前空位`], ['move', `    ++${at}top;                   // 元素个数加一`], ['return', '    return OK;'], '}'];
+      return [`Status ${n.remove}(${T} *${o}, ElemType *e) {`, ['check', `    if (${at}top == 0)`], ['fail', '        return ERROR;'],
+        ['save', `    *e = ${at}data[${at}top - 1];   // 先保存栈顶元素`], ['move', `    --${at}top;                   // 再缩小逻辑范围`], ['return', '    return OK;'], '}'];
+    }
+    if (kind === 'circularQueue') {
+      if (op === 'init') return [`Status ${n.init}(${T} *${o}) {`, ['initFront', `    ${at}front = 0;            // 队头从下标 0 开始`], ['initRear', `    ${at}rear = 0;             // 空队：front == rear`], ['return', '    return OK;'], '}'];
+      if (op === 'empty') return [`bool ${n.empty}(${T} *${o}) {`, ['query', `    return ${at}front == ${at}rear;`], '}'];
+      if (op === 'full') return [`bool ${n.full}(${T} *${o}) {`, ['query', `    return (${at}rear + 1) % MAXQSIZE == ${at}front;   // 预留一格`], '}'];
+      if (op === 'peek') return [`Status ${n.peek}(${T} *${o}, ElemType *e) {`, ['check', `    if (${at}front == ${at}rear)`], ['fail', '        return ERROR;'],
+        ['save', `    *e = ${at}data[${at}front];        // 只读队头`], ['return', '    return OK;'], '}'];
+      if (op === 'add') return [`Status ${n.add}(${T} *${o}, ElemType e) {`, ['check', `    if ((${at}rear + 1) % MAXQSIZE == ${at}front)`], ['fail', '        return ERROR;'],
+        ['data', `    ${at}data[${at}rear] = e;         // 写入队尾空位`], ['move', `    ${at}rear = (${at}rear + 1) % MAXQSIZE;   // 队尾后移并绕回`], ['return', '    return OK;'], '}'];
+      return [`Status ${n.remove}(${T} *${o}, ElemType *e) {`, ['check', `    if (${at}front == ${at}rear)`], ['fail', '        return ERROR;'],
+        ['save', `    *e = ${at}data[${at}front];        // 先保存队头元素`], ['move', `    ${at}front = (${at}front + 1) % MAXQSIZE; // 队头后移并绕回`], ['return', '    return OK;'], '}'];
+    }
+    if (kind === 'linkedStack') {
+      if (op === 'init') return [`Status ${n.init}(${T} *${o}) {`, ['initNext', `    ${at}top->next = NULL;    // 调用方已提供头结点 H`], ['return', '    return OK;'], '}'];
+      if (op === 'empty') return [`bool ${n.empty}(${T} *${o}) {`, ['query', `    return ${at}top->next == NULL;`], '}'];
+      if (op === 'peek') return [`Status ${n.peek}(${T} *${o}, ElemType *e) {`, ['check', `    if (${at}top->next == NULL)`], ['fail', '        return ERROR;'],
+        ['p', `    StackNode *p = ${at}top->next;`], ['save', '    *e = p->data;              // 只读栈顶，不释放'], ['return', '    return OK;'], '}'];
+      if (op === 'add') return [`Status ${n.add}(${T} *${o}, ElemType e) {`, ['alloc', '    StackNode *p = (StackNode *)malloc(sizeof *p);'], ['allocCheck', '    if (p == NULL)'],
+        ['allocFail', '        return ERROR;          // 申请失败，原链不变'], ['data', '    p->data = e;'], ['next', `    p->next = ${at}top->next;    // 先接住原栈顶`],
+        ['attach', `    ${at}top->next = p;          // 头结点改指新栈顶`], ['return', '    return OK;'], '}'];
+      return [`Status ${n.remove}(${T} *${o}, ElemType *e) {`, ['check', `    if (${at}top->next == NULL)`], ['fail', '        return ERROR;'],
+        ['p', `    StackNode *p = ${at}top->next;`], ['save', '    *e = p->data;              // 先保存栈顶元素'], ['detach', `    ${at}top->next = p->next;    // 绕过待删除结点`],
+        ['free', '    free(p);                   // 释放后不再读取该结点'], ['return', '    return OK;'], '}'];
+    }
+    if (op === 'init') return [`Status ${n.init}(${T} *${o}) {`, ['initNext', `    ${at}front->next = NULL;  // 调用方已提供头结点 H`], ['initTail', `    ${at}rear = ${at}front;      // 空队：rear 与 front 重合`], ['return', '    return OK;'], '}'];
+    if (op === 'empty') return [`bool ${n.empty}(${T} *${o}) {`, ['query', `    return ${at}front == ${at}rear;`], '}'];
+    if (op === 'peek') return [`Status ${n.peek}(${T} *${o}, ElemType *e) {`, ['check', `    if (${at}front == ${at}rear)`], ['fail', '        return ERROR;'],
+      ['p', `    QNode *p = ${at}front->next;`], ['save', '    *e = p->data;              // 只读队头，不出队'], ['return', '    return OK;'], '}'];
+    if (op === 'add') return [`Status ${n.add}(${T} *${o}, ElemType e) {`, ['alloc', '    QNode *p = (QNode *)malloc(sizeof *p);'], ['allocCheck', '    if (p == NULL)'],
+      ['allocFail', '        return ERROR;          // 申请失败，原队不变'], ['data', '    p->data = e;'], ['next', '    p->next = NULL;            // 新结点成为队尾'],
+      ['attach', `    ${at}rear->next = p;        // 原队尾接到新结点`], ['tail', `    ${at}rear = p;                // 更新队尾指针`], ['return', '    return OK;'], '}'];
+    return [`Status ${n.remove}(${T} *${o}, ElemType *e) {`, ['check', `    if (${at}front == ${at}rear)`], ['fail', '        return ERROR;'],
+      ['p', `    QNode *p = ${at}front->next;`], ['save', '    *e = p->data;              // 先保存队头元素'], ['detach', `    ${at}front->next = p->next;  // 头结点绕过队头`],
+      ['last', `    if (${at}rear == p)          // 删除的是唯一元素`], ['tail', `        ${at}rear = ${at}front;      // 先恢复 rear 再释放`],
+      ['free', '    free(p);                   // 释放后不再读取该结点'], ['return', '    return OK;'], '}'];
   }
   for (const kind of Object.keys(kinds)) {
     const stack = /Stack$/.test(kind), array = kind === 'arrayStack' || kind === 'circularQueue';
     for (const op of ['init', 'empty', ...(array ? ['full'] : []), 'peek', 'add', 'remove']) {
-      const key = kind + '_' + op, fn = kind + '_' + op, lines = {};
-      const rows = [], add = (tag, c) => { lines[tag] = rows.length + 1; rows.push(c); };
-      const empty = kind === 'arrayStack' ? 'S->top == 0' : kind === 'circularQueue' ? 'S->front == S->rear' : kind === 'linkedStack' ? 'S->top->next == NULL' : 'S->front == S->rear';
-      const full = kind === 'arrayStack' ? 'S->top == M' : '(S->rear + 1) % M == S->front';
-      rows.push(`bool ${fn}(Structure *S${op === 'add' ? ', int e' : ['peek', 'remove'].includes(op) ? ', int *e' : ''}) {`);
-      if (op === 'init') {
-        if (kind === 'arrayStack') add('initTop', '    S->top = 0;');
-        else if (kind === 'circularQueue') { add('initFront', '    S->front = 0;'); add('initRear', '    S->rear = 0;'); }
-        else { add('initNext', `    S->${stack ? 'top' : 'front'}->next = NULL;`); if (!stack) add('initTail', '    S->rear = S->front;'); }
-      } else if (op === 'empty' || op === 'full') add('query', `    return ${op === 'empty' ? empty : full};`);
-      else {
-        if (op !== 'add' || array) { add('check', `    if (${op === 'add' ? full : empty})`); add('fail', '        return false;'); }
-        if (array) {
-          const cell = kind === 'arrayStack' ? (op === 'add' ? 'S->top' : 'S->top - 1') : (op === 'add' ? 'S->rear' : 'S->front');
-          if (op === 'add') add('data', `    S->data[${cell}] = e;`);
-          else add('save', `    *e = S->data[${cell}];`);
-          if (op !== 'peek') add('move', kind === 'arrayStack' ? `    ${op === 'add' ? '++' : '--'}S->top;` : `    S->${op === 'add' ? 'rear' : 'front'} = (S->${op === 'add' ? 'rear' : 'front'} + 1) % M;`);
-        } else if (op === 'add') {
-          add('alloc', '    Node *p = malloc(sizeof *p);'); add('allocCheck', '    if (p == NULL)'); add('allocFail', '        return false;');
-          add('data', '    p->data = e;');
-          add('next', `    p->next = ${stack ? 'S->top->next' : 'NULL'};`);
-          add('attach', `    S->${stack ? 'top' : 'rear'}->next = p;`);
-          if (!stack) add('tail', '    S->rear = p;');
-        } else {
-          add('p', `    Node *p = S->${stack ? 'top' : 'front'}->next;`); add('save', '    *e = p->data;');
-          if (op === 'remove') {
-            add('detach', `    S->${stack ? 'top' : 'front'}->next = p->next;`);
-            if (!stack) { add('last', '    if (S->rear == p)'); add('tail', '        S->rear = S->front;'); }
-            add('free', '    free(p);');
-          }
-        }
+      const key = kind + '_' + op, rows = [], lines = {};
+      for (const row of rowsFor(kind, op)) {
+        if (Array.isArray(row)) { lines[row[0]] = rows.length + 1; rows.push(row[1]); } else rows.push(row);
       }
-      if (!['empty', 'full'].includes(op)) add('return', '    return true;');
-      rows.push('}');
-      catalog[key] = { key, kind, op, fn, source: rows, lines, title: titles[op].replace('读取栈顶 / 队头', stack ? '读取栈顶' : '读取队头').replace('入栈 / 入队', stack ? '入栈' : '入队').replace('出栈 / 出队', stack ? '出栈' : '出队') };
+      const title = op === 'peek' ? (stack ? '读取栈顶' : '读取队头') : op === 'add' ? (stack ? '入栈' : '入队') : op === 'remove' ? (stack ? '出栈' : '出队') : titles[op];
+      catalog[key] = { key, kind, op, fn: names[kind][op], source: rows, lines, title };
     }
   }
   function inspect(s) {
@@ -96,7 +157,7 @@
       if (!s.line) throw new Error('缺少 C 行标记：' + tag);
       steps.push(copy(s));
     }
-    function finish(tag, result, explanation) { s.done = true; s.result = result; emit(tag, `返回 ${result}`, explanation); }
+    function finish(tag, result, explanation) { s.done = true; s.result = result; emit(tag, result ? '返回 OK' : '返回 ERROR', explanation); }
     const empty = () => array ? stack ? s.vars.top === 0 : s.vars.front === s.vars.rear : s.nodes.H.next === null;
     const full = () => stack ? s.vars.top === capacity : (s.vars.rear + 1) % capacity === s.vars.front;
     if (op === 'init') {
@@ -116,7 +177,7 @@
     } else {
       if (op !== 'add' || array) {
         const rejected = op === 'add' ? full() : empty();
-        emit('check', op === 'add' ? '检查是否已满' : '检查是否为空', `条件为 ${rejected}。${rejected ? '进入返回 false 分支，不能读写数据。' : '继续执行操作。'}`, array ? stack ? ['top'] : ['front', 'rear'] : stack ? ['top', 'H.next'] : ['front', 'rear'], [], rejected);
+        emit('check', op === 'add' ? '检查是否已满' : '检查是否为空', `条件为 ${rejected}。${rejected ? '进入返回 ERROR 分支，不能读写数据。' : '继续执行操作。'}`, array ? stack ? ['top'] : ['front', 'rear'] : stack ? ['top', 'H.next'] : ['front', 'rear'], [], rejected);
         if (rejected) { finish('fail', false, '边界检查失败；原结构和输出参数保持不变。'); return { lesson, capacity, steps }; }
       }
       if (array) {
@@ -126,7 +187,7 @@
         if (op !== 'peek') {
           const name = stack ? 'top' : op === 'add' ? 'rear' : 'front', before = s.vars[name];
           s.vars[name] = stack ? before + (op === 'add' ? 1 : -1) : (before + 1) % capacity;
-          emit('move', `更新 ${name} = ${s.vars[name]}`, `读取 ${name} 的旧值 ${before}，写入 ${s.vars[name]}。${stack ? 'top 等于有效元素个数。' : '对 M 取模，越过最后下标后回到 0。'}${op === 'remove' ? '原数组数据未被擦除，逻辑范围外旧值无效。' : ''}`, [name], [name], null, 'pointer');
+          emit('move', `更新 ${name} = ${s.vars[name]}`, `读取 ${name} 的旧值 ${before}，写入 ${s.vars[name]}。${stack ? 'top 等于有效元素个数。' : '对 MAXQSIZE 取模，越过最后下标后回到 0。'}${op === 'remove' ? '原数组数据未被擦除，逻辑范围外旧值无效。' : ''}`, [name], [name], null, 'pointer');
         }
       } else if (op === 'add') {
         s.attempts++; s.pointers.p = failAt ? null : 'P';

@@ -19,10 +19,10 @@ const align=matching&&!preparing?v.i-v.j:0;const p=s.P.data.slice(0,s.P.length);
 $('tables').innerHTML=building||/^kmp/.test(op)?['next',...(/val/.test(op)?['nextval']:[])].map(name=>`<div class="table-label">${name} · 末列 m 为 terminal 边界，非字符</div><div class="char-strip">${s[name].map((n,i)=>cell(n,i,(i===p.length?'terminal ':'')+(s.access?.table===name&&s.access.index===i?'read ':'')+(s.changed===name+'[i]'&&v.i===i||s.changed===name+'[0]'&&i===0?'write':''))).join('')}</div>`).join(''):'';
 $('variables').innerHTML=Object.entries(v).map(([k,val])=>`<div class="variable"><span>${esc(k)}</span><strong>${val===null?'未声明':val}</strong></div>`).join('');$('action').textContent=s.action;$('condition').textContent=s.condition===null?'':`条件结果：${s.condition?'真':'假'}`;$('comparison').textContent=s.comparison?`本次实际字符比较：${s.comparison.expression}；${JSON.stringify(s.comparison.left)} ${s.comparison.equal?'=':'≠'} ${JSON.stringify(s.comparison.right)}。`:'本步无字符比较。';$('access').textContent=s.access?`表项读取：${s.access.table}[${s.access.index}]=${s.access.value}。${s.changed==='j'?'i 保持不变，j 取此表值。':''}`:'';
 $('prefix').textContent=preparing?`当前构表候选区间（仅 0≤j≤i≤m 时有效，独立赋值之间可能尚未相等）：前缀 ${JSON.stringify(p.slice(0,Math.max(0,v.j)).join(''))}；后缀 ${JSON.stringify(p.slice(Math.max(0,v.i-v.j),v.i).join(''))}。j=-1 时无候选。` : '';
-$('result').textContent=`输出缓冲已写入：[${s.out.filter(x=>x!==null).join(', ')}]；已找到逻辑位置（count=${v.count}）：[${s.out.slice(0,v.count).join(', ')}]；${s.done?'返回 '+s.result+'；有效结果 S='+JSON.stringify(L.inspect(s)):'尚未返回'}`;$('counts').textContent=`字符比较：预处理 ${v.pre}；匹配 / 基本操作 ${v.match}；合计 ${v.pre+v.match}`;
+$('result').textContent=`输出缓冲已写入：[${s.out.filter(x=>x!==null).join(', ')}]；已找到逻辑位置（count=${v.count}）：[${s.out.slice(0,v.count).join(', ')}]；${s.done?s.action+'；有效结果 S='+JSON.stringify(L.inspect(s)):'尚未返回'}`;$('counts').textContent=`字符比较：预处理 ${v.pre}；匹配 / 基本操作 ${v.match}；合计 ${v.pre+v.match}`;
 $('timeline').value=index;$('step-label').textContent=`${index} / ${trace.steps.length-1}`;$('previous').disabled=index===0;$('next').disabled=index===trace.steps.length-1;$('play').disabled=$('predict').checked||s.done;
 document.querySelectorAll('[data-line]').forEach(el=>el.classList.toggle('active',Number(el.dataset.line)===s.line));const active=$('code').querySelector('.active');if(active&&(active.offsetTop<$('code').scrollTop||active.offsetTop+active.offsetHeight>$('code').scrollTop+$('code').clientHeight))$('code').scrollTop=Math.max(0,active.offsetTop-$('code').clientHeight/2);document.querySelectorAll('[data-step]').forEach(el=>el.classList.toggle('active',Number(el.dataset.step)===index));
-if(compareTraces[op]===trace)cursors[op]=index;if(s.done){pause();const mayFail=['assign','copy','concat','substring','insert','delete','replace'].includes(op);if(!mayFail||s.result===1){completed.add(op);persist();}}}
+if(compareTraces[op]===trace)cursors[op]=index;if(s.done){pause();if(trace.lesson.ret!=='Status'||s.result===1){completed.add(op);persist();}}}
 function targetIndex(t,s){const e=t.match(/\[(.*)\]/)?.[1];if(!e)return -1;try{return Function('v',`with(v){return ${e.replace('S->length','n').replace('T.length','t')};}`)({...s.vars,n:s.S.length,t:s.T.length});}catch{return -1;}}
 function jump(n){pause();transient();stopped=-1;index=Math.max(0,Math.min(trace.steps.length-1,n));render();}
 function next(){if(index===trace.steps.length-1)return;if($('predict').checked){if(pending!==null)return;pending=index+1;const good=trace.steps[pending].action;const choices=[good,'擦除全部串并自动结束','交换主串和模式串的全部字符'];choices.splice(0,choices.length,...SiteShell.shuffleChoices(choices));$('choices').innerHTML=choices.map(x=>`<button class="quiz-choice" data-correct="${x===good}">${esc(x)}</button>`).join('');$('prediction-feedback').textContent='';$('reveal').hidden=true;$('prediction').hidden=false;}else jump(index+1);}
@@ -37,4 +37,19 @@ function quizzes(){$('quiz-list').innerHTML=C.quizzes.map((q,n)=>`<article class
 $('quiz-list').onclick=e=>{const b=e.target.closest('[data-q]');if(!b)return;const n=Number(b.dataset.q),q=C.quizzes[n],ok=Number(b.dataset.a)===q.correct;b.classList.add(ok?'correct':'incorrect');$('q-'+n).hidden=false;$('q-'+n).textContent=(ok?'正确。':'请重选。')+q.why;if(ok){mastered.add(n);persist();}};$('quiz-reset').onclick=()=>{mastered.clear();persist();quizzes();};$('clear-progress').onclick=()=>{completed.clear();mastered.clear();persist();quizzes();};
 $('download').onclick=()=>{const blob=new Blob([L.declaration(trace.capacity)+'\n'+trace.lesson.source.join('\n')],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=trace.lesson.key+'.c';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 quizzes();persist();view('demo');generate();
+
+ConceptGuide.mount(C.guide,L,{
+  fields:['operation','text','pattern','replacement','other','capacity','position','length','all','overlap'],
+  load(o) {
+    for(const id of ['operation','text','pattern','replacement','other','capacity','position','length']) $(id).value=o[id];
+    $('all').value=Number(o.all);
+    $('overlap').value=Number(o.overlap);
+    generate();
+  },
+  save(){
+    const previous=trace, position=index, savedComparisons=compareTraces, savedCursors=cursors;
+    return ()=>{compareTraces=savedComparisons;cursors=savedCursors;load(previous,position);};
+  },
+  restore(){ fields(); $('input-dirty').hidden=false; }
+});
 })();

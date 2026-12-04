@@ -17,7 +17,7 @@ int main(void) {
             for (i = -1; i <= n + 2; ++i) {
                 SqList list = {{0}, 0};
                 int output = 999999;
-                bool ok;
+                Status ok;
                 list.length = n;
                 for (k = 0; k < n; ++k) list.data[k] = k % 3 == 0 ? -7 : k % 3;
                 if (op == 0) ok = ListInsert(&list, i, 66);

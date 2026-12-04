@@ -43,3 +43,63 @@ quizzes:[
 ['size数组在哪些节点有有效集合大小？',['所有节点','只有根','只有叶'],1,'合并后非根旧size不作为集合大小使用。'],
 ['优化并查集每次操作严格O(1)？',['是','否'],1,'按大小合并与压缩的序列均摊O(α(n))，不是每次严格常数。']
 ]};
+
+if (typeof window !== 'undefined') (() => {
+  const text='[1,2,3,null,4]';
+  const example=(name,operation,observe,opts={})=>{
+    const {kind}=TreeLab.catalog[operation];
+    const fields={binary:[['text','队列层序（JSON）']],build:[['sequence','先序或后序（JSON）'],['inorder','中序（JSON）']],
+      forest:[['forest','森林父数组（JSON）']],huffman:[['weights','权值（JSON）']],dsu:[['n','并查集元素数'],['ops','操作序列（JSON）'],['a','查询元素']]};
+    return {name,observe,id:operation==='level'?'level':operation==='huffman'?'huffman':undefined,
+      options:{operation,text,sequence:'[1,2,4,3]',inorder:'[2,4,1,3]',forest:'[0,1,1,0,4]',weights:'[2,3,7]',
+        message:'[]',bitstring:'',n:5,ops:'[]',a:0,b:0,failAt:0,...opts},
+      fields:fields[kind],
+      cost:(_t,s)=>['pre','in','post','level'].includes(operation)
+        ? '访问顺序 '+JSON.stringify(s.out.slice(0,s.oc).map(id=>s.nodes[id]?.data))+'。遍历时间 O(n)，递归栈与树高 h 相关，层序队列至多 O(n)。'
+        : '操作结束 · 状态 '+s.ok+'，申请 '+s.attempts+' 次，释放 '+s.released+' 次。'};
+  };
+  TreeContent.guide={
+    title:'树与二叉树 · 同一结构，多种访问顺序',
+    sections:[
+      ['目录按层读，还是先处理子项','把 1 看作根目录，2、3 是其子目录，4 是 2 的右孩子。按层浏览和删除前先处理子项，会得到同样的访问顺序吗？',
+       [['目录关系',['1 下有 2、3','2 下有 4']]]],
+      ['看清根、空位与身份','根层次 1、深度 0。树高按节点数，这棵树高 3，空树高 0。层序输入依次为每个非空父节点分配左右孩子，null 保留空位。数据相同的节点也有不同身份。',
+       [['父节点 → 左／右',['N1 → N2／N3','N2 → NULL／N4','N3 → NULL／NULL','N4 → NULL／NULL']]]],
+      ['把访问放在不同时间','左右子树仍是二叉树，递归遇 NULL 立即返回。前序先访问根，中序在左返回后访问根，后序等待两侧返回。'],
+      ['用同一棵树看三个调用顺序','对照前、中、后序。找一个 p=0 的空调用和它的返回位置，并记录每次访问时栈中已有的帧。'],
+      ['按处理依赖选择遍历','层序按距离根的层次扩展；后序匹配先处理子项的依赖。在满足 BST 有序性时，中序访问产生有序键。']
+    ],
+    prediction:[['在树 [1,2,3,null,4] 中，中序首先访问谁？',['1','2','4'],1,'先处理 2 的空左子树，返回后访问 2，再递归到其右孩子 4。']],
+    transfer:[['文件夹必须等所有子项处理完才处理。',['前序','后序'],1,'后序在左右子树返回后才访问父节点。'],['每次处理同一层目录。',['中序','层序 BFS'],1,'队列按层扩展。'],['普通二叉树用中序一定得到升序键吗？',['一定','需要 BST 条件'],1,'中序只规定访问位置，键值顺序依赖 BST 左右子树的约束。']],
+    cases:[
+      example('中序 · 左、根、右','in','观察空调用、访问与返回接收。'),
+      example('前序 · 根、左、右','pre','比较根最先被访问。'),
+      example('后序 · 左、右、根','post','比较根在两侧都返回后才出现。'),
+      example('层序 · 按深度','level','用队列验证 1、2、3、4 的访问顺序。'),
+      example('空树中序','in','观察 p=0 空帧和返回，输出没有节点。',{text:'[]'}),
+      example('重复值身份','in','观察相同数据 2 对应不同节点身份。',{text:'[2,2,2,null,2]'}),
+      example('先序与中序重建','buildPre','先序首项确定根，用中序唯一身份划分子树。'),
+      example('无头中序线索','thread','线索 tag=1，普通孩子 tag=0，末尾后继为 NULL。'),
+      example('线索中序遍历','threadWalk','从最左节点开始，沿后继，最后以 NULL 结束。'),
+      example('森林转孩子兄弟树','convert','左连首孩子，右连下一兄弟。'),
+      example('哈夫曼单符号','huffman','码字为 0，树的 WPL 为 0。',{weights:'[7]'}),
+      example('并查集合并与压缩','compress','跟随 parent 到自指根，压缩只改变树形。',{ops:'[["union",0,1],["union",2,3],["union",0,2]]',a:3})
+    ],
+    observe(t,s) {
+      const kind=t.lesson.kind;
+      const nodes=Object.values(s.nodes).map(n=>{
+        const r=s.reads.some(a=>a.id===n.id);
+        return {key:'N'+n.id,value:n.data,note:'L → '+(n.left?'N'+n.left:'NULL')+(n.ltag?'（线索）':'')+
+          ' · R → '+(n.right?'N'+n.right:'NULL')+(n.rtag?'（线索）':'')+(r?' · 读':''),
+          states:[r?'read':null].filter(Boolean)};
+      });
+      return {rows:kind==='dsu'?[['parent',s.parent.slice(0,s.n).map((v,i)=>({key:i,value:v,note:i===v?'代表元':''}))]]:
+        [['根及节点链接',nodes],['调用栈 · 底 → 顶',s.frames.map(f=>({key:f.name,value:f.vars,note:'返回到 '+f.returnTo}))]],
+        facts:[['根',s.root?'N'+s.root:'NULL'],['变量',s.vars],['条件',s.condition],['读／改写',[s.reads,s.changed]],
+          ['访问身份',s.out.slice(0,s.oc).map(id=>'N'+id)],['队列',s.que.slice(s.qh,s.qt)],['已返回节点',s.finished],
+          ['返回值',s.done?TreeLab.formatReturn(t.lesson.fn,s.result):null],['码表／WPL',kind==='huffman'?[s.codes,s.wpl]:undefined],['恢复的森林父表',kind==='forest'?s.restored.slice(1):undefined],
+          ['根的集合大小',kind==='dsu'?s.size.flatMap((v,i)=>s.parent[i]===i?[[i,v]]:[]):undefined]]};
+    },
+    links:[['唯一身份重建',{case:6}],['线索遍历',{case:8}],['森林转换',{case:9}],['哈夫曼单符号',{case:10}],['并查集压缩',{case:11}],['查找章的 BST 导读','search.html#view-concept']]
+  };
+})();

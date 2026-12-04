@@ -1,5 +1,5 @@
 (function(g,f){if(typeof module==='object')module.exports=f(require('./search-runtime'));else f(g.SearchRuntime);})(globalThis,function(R){const F=R.define;
-F('HashIndex','int','int key, int i','int h, d',`
+F('HashIndex','int','KeyType key, int i','int h, d',`
 h = Norm(key,M);
 if (scheme == 0) {
 return Norm(h+i,M);
@@ -10,7 +10,7 @@ return Norm(h+i*i,M);
 d = 1+Norm(key,M-1);
 return Norm(h+i*d,M);
 `);
-F('HashFind','int','int key','int i, j, c',`
+F('HashFind','int','KeyType key','int i, j, c',`
 i = 0;
 while (i < M) {
 j = HashIndex(key,i);
@@ -28,7 +28,7 @@ i = i+1;
 }
 return 0;
 `);
-F('HashInsert','int','int key','int i, j, first, c',`
+F('HashInsert','int','KeyType key','int i, j, first, c',`
 i = 0;
 first = -1;
 while (i < M) {
@@ -57,13 +57,13 @@ return HashPlace(first,key);
 status = -1;
 return 0;
 `);
-F('HashPlace','int','int j, int key','',`
+F('HashPlace','int','int j, KeyType key','',`
 table[j] = key;
 states[j] = FULL;
 status = 1;
 return 1;
 `);
-F('HashDelete','int','int key','int position',`
+F('HashDelete','int','KeyType key','int position',`
 position = HashFind(key);
 if (position == 0) {
 return 0;
@@ -72,7 +72,7 @@ states[position-1] = DELETED;
 status = 1;
 return 1;
 `);
-F('ChainFind','Node *','int key','Node *p; int h, c',`
+F('ChainFind','SearchNode *','KeyType key','SearchNode *p; int h, c',`
 h = Norm(key,M);
 h = Probe(h);
 p = buckets[h];
@@ -86,7 +86,7 @@ p = p->next;
 }
 return NULL;
 `);
-F('ChainInsert','int','int key','Node *p, *q; int h',`
+F('ChainInsert','int','KeyType key','SearchNode *p, *q; int h',`
 p = ChainFind(key);
 if (p != NULL) {
 status = 2;
@@ -103,7 +103,7 @@ buckets[h] = q;
 status = 1;
 return 1;
 `);
-F('ChainDelete','int','int key','Node *p, *prev; int h, c, r',`
+F('ChainDelete','int','KeyType key','SearchNode *p, *prev; int h, c, r',`
 h = Norm(key,M);
 h = Probe(h);
 p = buckets[h];
